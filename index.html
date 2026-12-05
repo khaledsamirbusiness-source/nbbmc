@@ -1076,10 +1076,10 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
         const start=new Date(r.createdDate).getTime();
         const end=new Date(r.resolutionDate).getTime();
         if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return "";
+        // Excel stores durations as a numeric fraction of a day.
+        // Round down to whole minutes, preserving total hours beyond 24.
         const totalMinutes=Math.floor((end-start)/60000);
-        const hours=Math.floor(totalMinutes/60);
-        const minutes=totalMinutes%60;
-        return String(hours).padStart(2,"0")+"."+String(minutes).padStart(2,"0");
+        return totalMinutes/1440;
       };
       const rows=[headers,...source.map(r=>[
         r?.caseId??"",
@@ -1111,7 +1111,9 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
       const sheetRows=rows.map((row,ri)=>
         `<row r="${ri+1}">`+
         row.map((v,ci)=>
-          `<c r="${colName(ci+1)}${ri+1}" s="0" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
+          (ci===18 && ri>0 && typeof v==="number" && Number.isFinite(v))
+            ? `<c r="${colName(ci+1)}${ri+1}" s="1"><v>${v}</v></c>`
+            : `<c r="${colName(ci+1)}${ri+1}" s="0" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
         `</row>`
       ).join("");
 
@@ -1127,7 +1129,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
       const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="[hh]&quot;.&quot;mm"/></numFmts>
   <fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>
   <fills count="1"><fill><patternFill patternType="none"/></fill></fills>
   <borders count="1"><border/></borders>
