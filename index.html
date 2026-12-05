@@ -1066,12 +1066,18 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
       const source=(typeof F!=="undefined" && Array.isArray(F)) ? F : [];
       const headers=[
-        "رقم البلاغ الفرعى","رقم البلاغ الرئيسي","الأولوية","الحالة","حالة SLA","بحاجة للانتباه","معاد فتحه",
-        "اسم المشرف","اسم المقاول","النطاق الرئيسي","النطاق الفرعي 1","تاريخ الإنشاء",
-        "تاريخ الحل","وصف الحل",
-        "اسم المدرسة","الرقم الوزاري","النوع","الوصف"
+        "رقم البلاغ الفرعى","رقم البلاغ الرئيسي","الأولوية","الحالة","حالة SLA","بحاجة الى الانتباه","معاد فتحة",
+        "اسم المشرف","اسم المقاول","النطاق الرئيسي","النطاق الفرعى 1","اسم المدرسة","الرقم الوزاري","النوع",
+        "الوصف","وصف الحل","تاريخ الانشاء","تاريخ الحل","متوسط زمن الحل"
       ];
 
+      const elapsedDays=r=>{
+        if(r?.createdDate==null||r?.createdDate===""||r?.resolutionDate==null||r?.resolutionDate==="")return "";
+        const start=new Date(r.createdDate).getTime();
+        const end=new Date(r.resolutionDate).getTime();
+        if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return "";
+        return Number(((end-start)/86400000).toFixed(2));
+      };
       const rows=[headers,...source.map(r=>[
         r?.caseId??"",
         r?.requestId??"",
@@ -1084,23 +1090,26 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
         r?.contractor??"",
         r?.category2??"",
         r?.category3??"",
-        safeFmt(r?.createdDate),
-        safeFmt(r?.resolutionDate),
-        r?.resolutionDescription??"",
         r?.building??"",
         r?.display??"",
         r?.gender??"",
-        r?.description??""
+        r?.description??"",
+        r?.resolutionDescription??"",
+        safeFmt(r?.createdDate),
+        safeFmt(r?.resolutionDate),
+        elapsedDays(r)
       ])];
 
       const maxCols=headers.length;
       const lastCol=colName(maxCols);
-      const widths=[19,22,12,16,18,18,20,22,18,22,20,20,28,38,16,12,60];
+      const widths=[19,22,12,16,18,18,20,22,18,22,20,38,16,12,60,60,23,23,20];
       const cols=widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
 
       const sheetRows=rows.map((row,ri)=>
         `<row r="${ri+1}">`+
-        row.map((v,ci)=>`<c r="${colName(ci+1)}${ri+1}" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
+        row.map((v,ci)=>ri>0 && ci===18 && typeof v==="number"
+          ? `<c r="${colName(ci+1)}${ri+1}" s="1" t="n"><v>${v.toFixed(2)}</v></c>`
+          : `<c r="${colName(ci+1)}${ri+1}" s="0" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
         `</row>`
       ).join("");
 
@@ -1114,6 +1123,19 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
   <autoFilter ref="A1:${lastCol}${Math.max(1,rows.length)}"/>
 </worksheet>`;
 
+      const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>
+  <fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>
+  <fills count="1"><fill><patternFill patternType="none"/></fill></fills>
+  <borders count="1"><border/></borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="2">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right" readingOrder="2"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" readingOrder="2"/></xf>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
       const zip=new JSZip();
       zip.file("[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -1121,6 +1143,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`);
       zip.folder("_rels").file(".rels",`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -1134,8 +1157,10 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
       zip.folder("xl").folder("_rels").file("workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`);
       zip.folder("xl").folder("worksheets").file("sheet1.xml",sheet);
+      zip.folder("xl").file("styles.xml",styles);
 
       const blob=await zip.generateAsync({
         type:"blob",
