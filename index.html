@@ -1077,10 +1077,9 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
         const end=new Date(r.resolutionDate).getTime();
         if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return "";
         const totalMinutes=Math.floor((end-start)/60000);
-        const days=Math.floor(totalMinutes/1440);
-        const hours=Math.floor((totalMinutes%1440)/60);
+        const hours=Math.floor(totalMinutes/60);
         const minutes=totalMinutes%60;
-        return [days,hours,minutes].map(n=>String(n).padStart(2,"0")).join(":");
+        return String(hours).padStart(2,"0")+"."+String(minutes).padStart(2,"0");
       };
       const rows=[headers,...source.map(r=>[
         r?.caseId??"",
