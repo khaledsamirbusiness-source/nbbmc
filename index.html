@@ -1076,7 +1076,11 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
         const start=new Date(r.createdDate).getTime();
         const end=new Date(r.resolutionDate).getTime();
         if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return "";
-        return Number(((end-start)/86400000).toFixed(2));
+        const totalMinutes=Math.floor((end-start)/60000);
+        const days=Math.floor(totalMinutes/1440);
+        const hours=Math.floor((totalMinutes%1440)/60);
+        const minutes=totalMinutes%60;
+        return [days,hours,minutes].map(n=>String(n).padStart(2,"0")).join(":");
       };
       const rows=[headers,...source.map(r=>[
         r?.caseId??"",
@@ -1107,9 +1111,8 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
       const sheetRows=rows.map((row,ri)=>
         `<row r="${ri+1}">`+
-        row.map((v,ci)=>ri>0 && ci===18 && typeof v==="number"
-          ? `<c r="${colName(ci+1)}${ri+1}" s="1" t="n"><v>${v.toFixed(2)}</v></c>`
-          : `<c r="${colName(ci+1)}${ri+1}" s="0" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
+        row.map((v,ci)=>
+          `<c r="${colName(ci+1)}${ri+1}" s="0" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
         `</row>`
       ).join("");
 
