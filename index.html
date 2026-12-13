@@ -30,6 +30,10 @@ try{const resetFlag="nbUnifiedSupportGithubTokenReset_20261106_v1";if(localStora
 
 
 <style id="ticketTableAlignmentWidthFix">
+#tickets .ticketTable th button.ticketSort{background:none;border:0;padding:0;margin:0;width:100%;height:auto;color:inherit;font:inherit;cursor:pointer;display:inline;box-shadow:none}
+#tickets .ticketSort::after{content:"↕";font-size:.85em;margin-inline-start:3px;opacity:.6}
+#tickets [aria-sort="ascending"] .ticketSort::after{content:"↑";opacity:1;color:#087d76}
+#tickets [aria-sort="descending"] .ticketSort::after{content:"↓";opacity:1;color:#087d76}
 #tickets .ticketTable th,
 #tickets .ticketTable td{
   text-align:center!important;
@@ -912,7 +916,9 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 .ticketTable th:nth-child(4){width:5.5%}
 #tickets .ticketTable tr > :nth-child(7){display:none!important}
 #tickets .ticketTable th:nth-child(6){width:8%!important}
-#tickets .ticketTable td:nth-child(6) span{white-space:nowrap;font-variant-numeric:tabular-nums}
+#tickets .ticketTable .ticketCountdown{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:800;color:#087d58}
+#tickets .ticketTable .ticketCountdown.soon{color:#c15700}
+#tickets .ticketTable .ticketCountdown.urgent{color:#cf2035}
 .ticketTable th:nth-child(5){width:4.5%}
 .ticketTable th:nth-child(6){width:4.5%}
 .ticketTable th:nth-child(7){width:6.5%}
@@ -1347,7 +1353,54 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     if(!m)return 0;
     return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)).getTime();
   };
-  const sortedTickets=()=>F.slice().sort((x,y)=>ticketCreatedTime(y)-ticketCreatedTime(x));
+  const collator = new Intl.Collator("ar", {numeric:true, sensitivity:"base"});
+  const priorityRank = {Low:1, Medium:2, High:3, Critical:4};
+  const sortValues = [
+    r=>r.caseId, null, r=>priorityRank[r.priority], r=>lab("status",r.status),
+    r=>lab("sla",r.slmStatus), ticketDeadline, null, r=>r.supervisor,
+    r=>r.contractor, r=>r.scope||mainScope(r.category2), ticketCreatedTime,
+    r=>r.building, r=>r.display, r=>r.gender, r=>r.description
+  ];
+  let sortColumn=10, direction=-1;
+
+  function sortedTickets(){
+    const valueOf=sortValues[sortColumn];
+    const rows=F.map(row=>({row,value:valueOf(row)}));
+    rows.sort((a,b)=>{
+      const x=a.value, y=b.value;
+      const emptyX=x==null||x==="", emptyY=y==null||y==="";
+      if(emptyX!==emptyY) return emptyX ? 1 : -1;
+      const diff=emptyX ? 0 : typeof x==="number" && typeof y==="number"
+        ? x-y : collator.compare(x,y);
+      return direction*diff || ticketCreatedTime(b.row)-ticketCreatedTime(a.row);
+    });
+    return rows.map(item=>item.row);
+  }
+
+  const headers=Array.from(tbody.closest("table").tHead.rows[0].cells);
+  function updateSortHeader(){
+    headers.forEach((th,i)=>{
+      if(i===sortColumn) th.setAttribute("aria-sort",direction===1?"ascending":"descending");
+      else th.removeAttribute("aria-sort");
+    });
+  }
+  headers.forEach((th,i)=>{
+    if(!sortValues[i]) return;
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="ticketSort";
+    button.textContent=th.textContent;
+    button.title="ترتيب حسب "+th.textContent;
+    button.addEventListener("click",()=>{
+      direction=sortColumn===i ? -direction : i===10 ? -1 : 1;
+      sortColumn=i;
+      updateSortHeader();
+      activeRowsRef=null;
+      renderStable();
+    });
+    th.replaceChildren(button);
+  });
+  updateSortHeader();
 
   const flagText=v=>{
     if(v===true||v===1)return "نعم";
@@ -1364,20 +1417,29 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     :"";
 
   const slaHours = {Low:48, Medium:24, High:4, Critical:2};
+  function countdownClass(deadline, now){
+    const seconds = Math.ceil((deadline - now) / 1000);
+    return seconds < 7200 ? "ticketCountdown urgent" :
+      seconds < 43200 ? "ticketCountdown soon" : "ticketCountdown";
+  }
   function remainingTime(deadline, now){
     const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
     return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
       .map(value => String(value).padStart(2, "0")).join(":");
   }
 
-  function countdownCell(r){
+  function ticketDeadline(r){
     const hours = slaHours[r.priority];
-    if(!isOpen(r) || !hours || !r.createdDate) return "<td>-</td>";
+    if(!isOpen(r) || !hours || !r.createdDate) return null;
     const deadline = new Date(r.createdDate).getTime() + hours * 3600000;
-    if(!Number.isFinite(deadline)) return "<td>-</td>";
+    return Number.isFinite(deadline) ? deadline : null;
+  }
+  function countdownCell(r){
+    const deadline = ticketDeadline(r);
+    if(deadline==null) return "<td>-</td>";
     const now = Date.now();
     const live = deadline > now ? ' data-deadline="' + deadline + '"' : "";
-    return '<td><span dir="ltr"' + live + '>' + remainingTime(deadline, now) + '</span></td>';
+    return '<td><span dir="ltr" class="' + countdownClass(deadline, now) + '"' + live + '>' + remainingTime(deadline, now) + '</span></td>';
   }
 
   function refreshCountdowns(){
@@ -1385,6 +1447,8 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     const now = Date.now();
     for(const timer of tbody.querySelectorAll("[data-deadline]")){
       const deadline = Number(timer.dataset.deadline);
+      const className = countdownClass(deadline, now);
+      if(timer.className !== className) timer.className = className;
       timer.firstChild.data = remainingTime(deadline, now);
       if(now >= deadline) timer.removeAttribute("data-deadline");
     }
