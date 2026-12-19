@@ -729,7 +729,11 @@ if($("pptReport"))$("pptReport").onclick=exportPowerPointTemplate;
 @media(max-width:1000px){.resetData{width:auto;margin:12px 0 0}}
 </style>
 <style>
-.supervisorHero{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #dce6e9;border-radius:12px;padding:17px 20px;margin-bottom:14px;box-shadow:0 5px 18px #1738430d}.supervisorHero h2{margin:0;color:#18313d;font-size:20px}.supervisorHero p{margin:5px 0 0;color:#7a8b93;font-size:12px}.supervisorCount{min-width:155px;border-right:5px solid #12aa9e;background:#f8fbfb;border-radius:10px;padding:11px 15px}.supervisorCount span{display:block;color:#74858d;font-size:11px}.supervisorCount strong{display:block;color:#16323e;font-size:30px;margin-top:2px}.supervisorPanel{padding:0!important;overflow:visible!important}.supervisorTableWrap{overflow:visible!important;max-height:none!important}.supervisorTable{width:100%!important;table-layout:fixed;white-space:normal!important}.supervisorTable th,.supervisorTable td{text-align:center;padding:12px 10px;white-space:normal!important;overflow-wrap:anywhere}.supervisorTable th{background:#edf6f6;color:#29444f}.supervisorTable th:nth-child(1){width:8%}.supervisorTable th:nth-child(2){width:24%}.supervisorTable th:nth-child(3){width:20%}.supervisorTable th:nth-child(n+4){width:16%}.supervisorTable tbody tr:nth-child(even){background:#fafcfc}.supervisorTable tbody tr:hover{background:#eff8f7}.supervisorEmpty{text-align:center!important;color:#7a8b93;padding:28px!important}@media(max-width:700px){.supervisorHero{align-items:stretch;flex-direction:column}.supervisorCount{width:100%}.supervisorTable th,.supervisorTable td{font-size:10px;padding:9px 4px}}
+.supervisorHero{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #dce6e9;border-radius:12px;padding:17px 20px;margin-bottom:14px;box-shadow:0 5px 18px #1738430d}.supervisorHero h2{margin:0;color:#18313d;font-size:20px}.supervisorHero p{margin:5px 0 0;color:#7a8b93;font-size:12px}.supervisorCount{min-width:155px;border-right:5px solid #12aa9e;background:#f8fbfb;border-radius:10px;padding:11px 15px}.supervisorCount span{display:block;color:#74858d;font-size:11px}.supervisorCount strong{display:block;color:#16323e;font-size:30px;margin-top:2px}.supervisorPanel{padding:0!important;overflow:visible!important}.supervisorTableWrap{overflow:visible!important;max-height:none!important}.supervisorTable{width:100%!important;table-layout:fixed;white-space:normal!important}.supervisorTable th,.supervisorTable td{text-align:center;padding:12px 10px;white-space:normal!important;overflow-wrap:anywhere}.supervisorTable th{background:#edf6f6;color:#29444f}.supervisorTable th:nth-child(1){width:8%}.supervisorTable th:nth-child(2){width:24%}.supervisorTable th:nth-child(3){width:20%}.supervisorTable th:nth-child(n+4){width:12%}
+#supervisors .supervisorSort{background:none;border:0;padding:0;margin:0;width:100%;height:auto;color:inherit;font:inherit;cursor:pointer;display:inline;box-shadow:none}
+#supervisors .supervisorSort::after{content:"↕";font-size:.85em;margin-inline-start:3px;opacity:.6}
+#supervisors [aria-sort="ascending"] .supervisorSort::after{content:"↑";opacity:1;color:#087d76}
+#supervisors [aria-sort="descending"] .supervisorSort::after{content:"↓";opacity:1;color:#087d76}.supervisorTable tbody tr:nth-child(even){background:#fafcfc}.supervisorTable tbody tr:hover{background:#eff8f7}.supervisorEmpty{text-align:center!important;color:#7a8b93;padding:28px!important}@media(max-width:700px){.supervisorHero{align-items:stretch;flex-direction:column}.supervisorCount{width:100%}.supervisorTable th,.supervisorTable td{font-size:10px;padding:9px 4px}}
 </style>
 <style>
 .headerIdentity{display:flex;align-items:center;gap:12px;min-width:0}.headerLogo{width:45px;height:48px;display:grid;place-items:center;overflow:visible;background:transparent;border:0;border-radius:0;box-shadow:none;flex:0 0 auto}.headerLogo img{display:block;width:100%;height:100%;object-fit:contain}.headerTitles{min-width:0}.headerTitles h1{font-size:20px!important;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.headerTitles small{display:block;color:#7b8b93;font-size:11px;margin-top:4px}.topActions{flex:0 0 auto}.top{gap:18px;border-top:3px solid #ff5a00;background:linear-gradient(90deg,#fff 0%,#fff 72%,#f9fcfc 100%)}
@@ -742,8 +746,62 @@ if($("pptReport"))$("pptReport").onclick=exportPowerPointTemplate;
  let supervisorTab=nav?.querySelector('[data-v="supervisors"]');
  if(!supervisorTab&&nav){supervisorTab=document.createElement('button');supervisorTab.dataset.v='supervisors';supervisorTab.textContent='المشرفون';ticketTab?.after(supervisorTab)}
  const section=document.getElementById('supervisors');
- if(section)section.innerHTML=`<div class="supervisorHero"><div><h2>ملخص المشرفين</h2><p>أعداد البلاغات طبقًا للفلاتر المحددة</p></div><div class="supervisorCount"><span>عدد المشرفين المعروضين</span><strong id="supervisorCount">0</strong></div></div><article class="box panel supervisorPanel"><div class="supervisorTableWrap"><table class="supervisorTable"><thead><tr><th>التسلسل</th><th>إسم المشرف/ة</th><th>المدينة</th><th>عدد البلاغات الإجمالية</th><th>عدد البلاغات المغلقة</th><th>عدد البلاغات المفتوحة</th></tr></thead><tbody id="supervisorRows"></tbody></table></div></article>`;
- function renderSupervisorTable(){if(!section||section.classList.contains('hidden'))return;const grouped=new Map;for(const r of F){const name=r.supervisor||'غير مرتبط',item=grouped.get(name)||{name,cities:new Set,total:0,closed:0,open:0};item.cities.add(r.city||'غير محدد');item.total++;isOpen(r)?item.open++:item.closed++;grouped.set(name,item)}const rows=[...grouped.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ar'));document.getElementById('supervisorCount').textContent=n(rows.length);document.getElementById('supervisorRows').innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${n(i+1)}</td><td>${esc(x.name)}</td><td>${esc([...x.cities].sort((a,b)=>a.localeCompare(b,'ar')).join('، '))}</td><td><b>${n(x.total)}</b></td><td>${n(x.closed)}</td><td>${n(x.open)}</td></tr>`).join(''):`<tr><td class="supervisorEmpty" colspan="6">لا توجد بيانات مطابقة للفلاتر المحددة</td></tr>`}
+ if(section)section.innerHTML=`<div class="supervisorHero"><div><h2>ملخص المشرفين</h2><p>أعداد البلاغات طبقًا للفلاتر المحددة</p></div><div class="supervisorCount"><span>عدد المشرفين المعروضين</span><strong id="supervisorCount">0</strong></div></div><article class="box panel supervisorPanel"><div class="supervisorTableWrap"><table class="supervisorTable"><thead><tr><th>التسلسل</th><th>إسم المشرف/ة</th><th>المدينة</th><th>عدد البلاغات الإجمالية</th><th>عدد البلاغات المغلقة</th><th>عدد البلاغات المفتوحة</th><th>نسبة SLA</th></tr></thead><tbody id="supervisorRows"></tbody></table></div></article>`;
+ const keys=[null,'name','city','total','closed','open','sla'];
+ const headers=section.querySelectorAll('.supervisorTable th');
+ let sortKey='total', order=-1, rows=[];
+ function drawSupervisors(){
+   headers.forEach((th,i)=>{
+     if(keys[i]===sortKey)th.setAttribute('aria-sort',order===1?'ascending':'descending');
+     else th.removeAttribute('aria-sort');
+   });
+   rows.sort((a,b)=>{
+     const x=a[sortKey], y=b[sortKey];
+     const diff=typeof x==='string'?x.localeCompare(y,'ar'):x-y;
+     return order*diff || b.total-a.total || a.name.localeCompare(b.name,'ar');
+   });
+   document.getElementById('supervisorCount').textContent=n(rows.length);
+   document.getElementById('supervisorRows').innerHTML=rows.length?rows.map((x,i)=>
+    `<tr><td>${n(i+1)}</td><td>${esc(x.name)}</td><td>${esc(x.city)}</td><td><b>${n(x.total)}</b></td><td>${n(x.closed)}</td><td>${n(x.open)}</td><td><b dir="ltr">${slaPercent(x.met,x.closed)}%</b></td></tr>`
+   ).join(''):'<tr><td class="supervisorEmpty" colspan="7">لا توجد بيانات مطابقة للفلاتر المحددة</td></tr>';
+ }
+ headers.forEach((th,i)=>{
+   const key=keys[i];
+   if(!key)return;
+   const button=document.createElement('button');
+   button.type='button';
+   button.className='supervisorSort';
+   button.textContent=th.textContent;
+   button.title='ترتيب حسب '+th.textContent;
+   button.onclick=()=>{
+     order=sortKey===key?-order:1;
+     sortKey=key;
+     drawSupervisors();
+   };
+   th.replaceChildren(button);
+ });
+ function renderSupervisorTable(){
+   if(section.classList.contains('hidden'))return;
+   const grouped=new Map;
+   for(const r of F){
+     const name=r.supervisor||'غير مرتبط';
+     let item=grouped.get(name);
+     if(!item){
+       item={name,cities:new Set,total:0,closed:0,open:0,met:0};
+       grouped.set(name,item);
+     }
+     item.cities.add(r.city||'غير محدد');
+     item.total++;
+     if(isOpen(r))item.open++;
+     else {item.closed++;if(slaOk(r))item.met++}
+   }
+   rows=[...grouped.values()];
+   for(const x of rows){
+     x.city=[...x.cities].sort((a,b)=>a.localeCompare(b,'ar')).join('، ');
+     x.sla=x.closed?x.met/x.closed:0;
+   }
+   drawSupervisors();
+ }
  if(supervisorTab)supervisorTab.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));supervisorTab.classList.add('active');['dash','tickets','buildings','supervisors','quality'].forEach(id=>document.getElementById(id)?.classList.toggle('hidden',id!=='supervisors'));renderSupervisorTable()};
  document.addEventListener('change',()=>setTimeout(renderSupervisorTable,0));document.getElementById('q')?.addEventListener('input',()=>setTimeout(renderSupervisorTable,0));document.getElementById('resetData')?.addEventListener('click',()=>setTimeout(renderSupervisorTable,0));
 window.renderSupervisorTable=renderSupervisorTable;
