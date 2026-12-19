@@ -295,6 +295,46 @@ try{
   const saved=JSON.parse(localStorage.getItem(survey.storageKey)||"[]");
   survey.ratings=new Map(saved.filter(([id,v])=>id&&Number.isInteger(v?.[0])&&v[0]>=1&&v[0]<=5));
 }catch{}
+const surveyPath="survey-ratings.json";
+const surveyCacheKey=survey.storageKey+".shared."+GH_SHARED.repo;
+function decodeSurvey(data){
+  if(data?.schemaVersion!==1||!Array.isArray(data.ratings)||!Number.isFinite(Date.parse(data.updatedAt)))
+    throw Error("ملف التقييمات المشترك غير صالح");
+  const map=new Map();
+  for(const [id,pair] of data.ratings){
+    if(typeof id!=="string"||!id||!Array.isArray(pair)||!Number.isInteger(pair[0])||pair[0]<1||pair[0]>5||!Number.isFinite(pair[1]))
+      throw Error("بيانات التقييمات المشتركة غير صالحة");
+    map.set(id,pair);
+  }
+  return map;
+}
+function useSurvey(data){
+  const map=decodeSurvey(data);
+  if(survey.updatedAt && data.updatedAt<survey.updatedAt)return;
+  survey.updatedAt=data.updatedAt;
+  survey.ratings=map;
+  survey.version++;
+  try{localStorage.setItem(surveyCacheKey,JSON.stringify(data))}catch{}
+}
+try{
+  const cached=localStorage.getItem(surveyCacheKey);
+  if(cached)useSurvey(JSON.parse(cached));
+}catch{}
+async function publicSurvey(){
+  const response=await fetch("./"+surveyPath+"?v="+Date.now(),{cache:"no-store"});
+  if(!response.ok)return null;
+  return response.json();
+}
+async function refreshSharedSurvey(){
+  try{
+    const data=await publicSurvey();
+    if(data&&(!survey.updatedAt||data.updatedAt>survey.updatedAt)){
+      useSurvey(data);
+      if(db?.records)apply();
+    }
+  }catch{/* Keep the last successfully loaded ratings when offline. */}
+}
+
 const filterValue=(r,id)=>id==="satisfaction"?(String(survey.score(r)||"غير مقيم")):id==="recipient"?recipientFor(r):id==="needAttention"||id==="reopened"?flagFilterValue(r?.[fields[id][0]]):(r?.[fields[id][0]]||"غير محدد");const ids=["status","priority","sla","scope","sub1","sub2","supervisor","city","gender","contractor","needAttention","reopened","recipient","satisfaction"],fields={status:["status","status"],priority:["priority","priority"],sla:["slmStatus","sla"],scope:["scope"],sub1:["category3"],sub2:["category4"],supervisor:["supervisor"],city:["city"],gender:["gender"],contractor:["contractor"],needAttention:["needAttention","flag"],reopened:["reopened","flag"],recipient:["recipient"],satisfaction:["satisfaction"]};function fill(){for(let id of ids){let s=$(id),title=s.options[0].text,v=s.value,[f,t]=fields[id],vals=[...new Set(db.records.map(r=>filterValue(r,id)))].sort((a,b)=>lab(t,a).localeCompare(lab(t,b),"ar"));s.innerHTML=`<option value="">${title}</option>`+vals.map(x=>`<option value="${esc(x)}">${esc(lab(t,x))}</option>`).join("");s.value=v}}
 function apply(){let q=$("q").value.toLowerCase(),from=$("from").value,to=$("to").value;F=db.records.filter(r=>(!q||[r.caseId,r.display,r.building].join(" ").toLowerCase().includes(q))&&ids.every(id=>!$(id).value||filterValue(r,id)===$(id).value)&&(!from||String(r.createdDate)>=from)&&(!to||String(r.createdDate)<=to));render()}function group(a,f){let m=new Map;for(let r of a){let k=typeof f==="function"?f(r):r[f]||"غير محدد";m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])}function bars(id,a,t){let max=Math.max(1,...a.map(x=>x[1]));$(id).innerHTML=a.map(([k,v])=>`<div class="bar"><span title="${esc(lab(t,k))}">${esc(lab(t,k))}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><b>${n(v)}</b></div>`).join("")}
 function slaPercent(met,total){return (total ? met*100/total : 0).toFixed(2)}
@@ -1392,6 +1432,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
   return await askGithubToken();
  };
 
+ survey.getToken=getToken;
  const publishAfterSuccessfulUpdate=async(beforeStamp)=>{
   const afterStamp=db?.updatedAt||"";
   if(!afterStamp||afterStamp===beforeStamp||!db?.records?.length)return;
@@ -3352,6 +3393,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #surveyPage th,#surveyPage td{text-align:center;padding:10px 7px;white-space:normal;font-size:13px}
 #surveyPage th{background:#edf6f6;color:#29444f}
 #surveyPage .surveyDot{display:inline-block;width:12px;height:5px;border-radius:4px;margin-inline-end:9px;vertical-align:middle}
+#surveyPage .surveyGrid button.surveySort{background:none;color:inherit;font:inherit;border:0;padding:0;width:100%;cursor:pointer}
+#surveyPage .surveySort::after{content:"↕";font-size:.85em;margin-inline-start:3px;opacity:.6}
+#surveyPage [aria-sort="ascending"] .surveySort::after{content:"↑";opacity:1;color:#087d76}
+#surveyPage [aria-sort="descending"] .surveySort::after{content:"↓";opacity:1;color:#087d76}
 #surveyPage .surveyGrid{overflow-x:auto}
 #surveyPage .surveyGrid table{min-width:630px}
 #surveyPage .surveyGrid tbody tr:nth-child(even){background:#fafcfc}
@@ -3376,7 +3421,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  page.innerHTML=`
  <div class="surveyHead"><h2>تقييم رضا المستفيد</h2><div class="surveyTools">
  <input id="surveyFile" type="file" accept=".xlsx" hidden>
- <button type="button" id="surveyImport">استيراد Excel</button><button type="button" id="surveyExport">تصدير Excel</button></div></div>
+ <button type="button" id="surveyImport" data-admin-only="true">استيراد Excel</button><button type="button" id="surveyExport">تصدير Excel</button></div></div>
  <div id="surveyNotice" role="status"></div>
  <div class="kpis">${cards.map((title,i)=>{
    const tag=i<3?"article":"button";
@@ -3386,6 +3431,35 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  <table class="surveyLegend"><thead><tr><th>التقييم</th><th>عدد التقييمات</th><th>النسبة</th></tr></thead><tbody id="surveyBreakdown"></tbody></table></div></article>
  <article class="box"><h3>تقييمات المشرفين</h3><div class="surveyGrid"><table><thead><tr>${headings.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody id="surveySupervisors"></tbody></table></div></article>`;
  const percent=(a,b)=>slaPercent(a,b)+"%";
+ let sortIndex=4,sortDirection=-1,currentRows=[];
+ const surveyHeaders=page.querySelectorAll(".surveyGrid th");
+ const nameOrder=new Intl.Collator("ar",{numeric:true});
+ function sortRows(rows){
+   const i=sortIndex;
+   return rows.sort((a,b)=>{
+     const delta=i===0?nameOrder.compare(a[0],b[0]):i===4?a[2]*b[1]-b[2]*a[1]:a[i]-b[i];
+     return sortDirection*delta||b[1]-a[1]||nameOrder.compare(a[0],b[0]);
+   });
+ }
+ function drawRows(){
+   surveyHeaders.forEach((th,i)=>{
+     if(i===sortIndex)th.setAttribute("aria-sort",sortDirection===1?"ascending":"descending");
+     else th.removeAttribute("aria-sort");
+   });
+   $("surveySupervisors").innerHTML=currentRows.map(row=>"<tr>"+row.map((v,i)=>"<td>"+(i===0?esc(v):i===4?"<bdi dir='ltr'>"+v+"</bdi>":n(v))+"</td>").join("")+"</tr>").join("")||'<tr><td colspan="5">لا توجد بيانات مطابقة للفلاتر المحددة</td></tr>';
+ }
+ surveyHeaders.forEach((th,i)=>{
+   const button=document.createElement("button");
+   button.type="button";button.className="surveySort";
+   button.textContent=th.textContent;button.title="ترتيب حسب "+th.textContent;
+   button.onclick=()=>{
+     sortDirection=i===sortIndex?-sortDirection:1;
+     sortIndex=i;
+     sortRows(currentRows);drawRows();
+   };
+   th.replaceChildren(button);
+ });
+
  function summarize(records){
    const groups=new Map(),counts=[0,0,0,0,0,0];
    let sent=0,done=0,sum=0;
@@ -3398,8 +3472,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(score){counts[score]++;sum+=score;done++;g.done++}
    }
    const stats=[percent(counts[4]+counts[5],done),(done?sum/done:0).toFixed(2),sent,done,sent-done];
-   const supervisors=[...groups.values()].sort((a,b)=>b.sent-a.sent||a.name.localeCompare(b.name,"ar"))
-    .map(g=>[g.name,g.sent,g.done,g.sent-g.done,percent(g.done,g.sent)]);
+   const supervisors=sortRows([...groups.values()]
+    .map(g=>[g.name,g.sent,g.done,g.sent-g.done,percent(g.done,g.sent)]));
    return {stats,supervisors,counts,done};
  }
  function draw(){
@@ -3418,9 +3492,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    $("surveyRing").style.background=done?"conic-gradient("+stops.join(",")+")":"#e7eff1";
    $("surveyRing").setAttribute("aria-label",scores.map(i=>i+" نجوم "+counts[i]).join("، "));
    $("surveyBreakdown").innerHTML=scores.map(i=>`<tr><td><i class="surveyDot" style="background:${colors[i]}"></i>Rating_${i}</td><td><b>${n(counts[i])}</b></td><td dir="ltr">${percent(counts[i],done)}</td></tr>`).join("");
-   $("surveySupervisors").innerHTML=supervisors.map(row=>"<tr>"+row.map((v,i)=>"<td>"+(i===0?esc(v):i===4?"<bdi dir='ltr'>"+v+"</bdi>":n(v))+"</td>").join("")+"</tr>").join("")||'<tr><td colspan="5">لا توجد بيانات مطابقة للفلاتر المحددة</td></tr>';
+   currentRows=supervisors;
+   drawRows();
  }
  survey.draw=draw;
+ refreshSharedSurvey();
  tab.onclick=()=>{
    document.querySelectorAll(".nav button").forEach(el=>el.classList.toggle("active",el===tab));
    for(const id of ["dash","tickets","buildings","supervisors","quality"])$(id)?.classList.add("hidden");
@@ -3470,29 +3546,97 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    if(!entries.size)throw Error("لم يتم العثور على تقييمات من 1 إلى 5");
    return {entries,duplicates:valid-entries.size};
  }
- const fileInput=$("surveyFile");
- $("surveyImport").onclick=()=>fileInput.click();
+ const admin=()=>document.body.classList.contains("admin-mode");
+ const fileInput=$("surveyFile"),importBtn=$("surveyImport");
+ const repoUrl="https://api.github.com/repos/"+GH_SHARED.owner+"/"+GH_SHARED.repo;
+ const contentsUrl=repoUrl+"/contents/"+surveyPath;
+ async function publishRatings(entries,requests){
+   const token=await survey.getToken();
+   if(!token||!admin())throw Error("يلزم وضع الإدارة ورمز GitHub للنشر");
+   const headers={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+   function check(res){
+     if(res.status===401)localStorage.removeItem(GH_SHARED.tokenKey);
+     if(!res.ok)throw Error("تعذّر تحديث تقييمات GitHub ("+res.status+")");
+   }
+   for(let attempt=0;attempt<3;attempt++){
+     const res=await fetch(contentsUrl+"?ref="+encodeURIComponent(GH_SHARED.branch),{headers,cache:"no-store"});
+     let sha,remote=null;
+     if(res.status!==404){
+       check(res);
+       const meta=await res.json();
+       sha=meta.sha;
+       let content=meta.content;
+       if(!content){
+         const blob=await fetch(repoUrl+"/git/blobs/"+sha,{headers,cache:"no-store"});
+         check(blob);
+         content=(await blob.json()).content;
+       }
+       remote=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content),c=>c.charCodeAt(0))));
+     }
+     const next=remote?decodeSurvey(remote):new Map();
+     let added=0,changed=0;
+     function merge(id,item){
+       if(!requests.has(id))return;
+       const old=next.get(id);
+       if(old&&(old[1]>item[1]||(old[1]===item[1]&&old[0]===item[0])))return;
+       if(old)changed++;else added++;
+       next.set(id,item);
+     }
+     // Migrate ratings from the previous local-only version on first publication.
+     if(!remote&&!survey.updatedAt){
+       for(const [id,item] of survey.ratings)if(!entries.has(id)||entries.get(id)[1]<item[1])merge(id,item);
+     }
+     for(const [id,item] of entries)merge(id,item);
+     if(!added&&!changed)return {data:remote,added,changed};
+     const data={schemaVersion:1,updatedAt:new Date().toISOString(),ratings:[...next]};
+     if(!admin())throw Error("انتهت جلسة الإدارة");
+     const put=await fetch(contentsUrl,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},
+       body:JSON.stringify({message:"Update beneficiary survey ratings",branch:GH_SHARED.branch,sha,content:utf8Base64(JSON.stringify(data))})});
+     if(put.status===409||(!sha&&put.status===422))continue;
+     check(put);
+     return {data,added,changed};
+   }
+   throw Error("تغيّرت التقييمات أثناء الرفع. أعد الاستيراد للمقارنة مع آخر نسخة.");
+ }
+ let importNumber=0;
+ async function confirmSurvey(data,summary,number){
+   for(let i=0;i<36&&number===importNumber;i++){
+     try{
+       const live=await publicSurvey();
+       if(number!==importNumber)return;
+       if(live?.updatedAt>=data.updatedAt){
+         if(live.updatedAt>data.updatedAt){useSurvey(live);apply()}
+         notice.textContent=summary+" • التقييمات متاحة على الموقع";
+         return;
+       }
+     }catch{}
+     await new Promise(resolve=>setTimeout(resolve,4000));
+   }
+   if(number===importNumber)notice.textContent=summary+" • محفوظ على GitHub، لم يتأكد نشر الموقع بعد";
+ }
+ importBtn.onclick=()=>{if(admin())fileInput.click()};
  fileInput.onchange=async()=>{
-   const file=fileInput.files[0];if(!file)return;
-   $("surveyImport").disabled=true;notice.textContent="جاري مطابقة التقييمات…";
+   const file=fileInput.files[0];
+   if(!admin()||!file||importBtn.disabled){fileInput.value="";return}
+   const number=++importNumber;
+   importBtn.disabled=true;notice.textContent="جاري مطابقة التقييمات…";
    try{
      const {entries,duplicates}=await readRatings(file);
-     const requests=new Set(db.records.map(r=>survey.key(r.requestId)));
-     const next=new Map(survey.ratings);
+     const requests=new Set(db.records.map(r=>survey.key(r.requestId)).filter(Boolean));
      let matched=0;
-     for(const [id,item] of entries){
-       if(requests.has(id))matched++;
-       if(!next.has(id)||item[1]>=next.get(id)[1])next.set(id,item);
-     }
-     if(!matched&&requests.size)throw Error("لا توجد أرقام طلبات مطابقة للبلاغات الحالية. لم تتغير التقييمات.");
-     try{localStorage.setItem(survey.storageKey,JSON.stringify([...next]))}
-     catch{throw Error("تعذّر حفظ التقييمات في المتصفح. راجع مساحة التخزين المتاحة.")}
-     survey.ratings=next;survey.version++;
+     for(const id of entries.keys())if(requests.has(id))matched++;
+     if(!matched)throw Error("لا توجد أرقام طلبات مطابقة للبلاغات الحالية. لم تتغير التقييمات.");
+     notice.textContent="جاري مقارنة التقييمات مع GitHub…";
+     const {data,added,changed}=await publishRatings(entries,requests);
+     useSurvey(data);
      apply();
-     notice.textContent=`طلبات مطابقة: ${n(matched)} • غير مطابقة: ${n(entries.size-matched)} • تقييمات مكررة: ${n(duplicates)} • احتُفظ بأحدث تقييم لكل طلب في هذا المتصفح`;
+     const summary=`مطابق: ${n(matched)} • غير مطابق: ${n(entries.size-matched)} • مكرر: ${n(duplicates)} • جديد: ${n(added)} • محدّث: ${n(changed)}`;
+     notice.textContent=summary+(added||changed?" • تم الحفظ على GitHub، جاري التحقق من النشر…":" • لا توجد تغييرات على GitHub");
+     if(added||changed)confirmSurvey(data,summary,number);
    }catch(e){notice.textContent="تعذّر الاستيراد — "+e.message}
-   finally{fileInput.value="";$("surveyImport").disabled=false}
+   finally{fileInput.value="";importBtn.disabled=false}
  };
+
  async function makeWorkbook(records){
    const {stats,supervisors,counts,done}=summarize(records);
    const sheets=[
