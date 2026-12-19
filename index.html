@@ -334,31 +334,39 @@ function decodeSurvey(data){
   return map;
 }
 function useSurvey(data){
-  const map=decodeSurvey(data);
-  if(survey.updatedAt && data.updatedAt<survey.updatedAt)return;
+  if(survey.updatedAt && data.updatedAt<=survey.updatedAt)return false;
+  survey.ratings=decodeSurvey(data);
   survey.updatedAt=data.updatedAt;
-  survey.ratings=map;
   survey.version++;
   try{localStorage.setItem(surveyCacheKey,JSON.stringify(data))}catch{}
+  return true;
 }
+
+
+
+
+
+
 try{
   const cached=localStorage.getItem(surveyCacheKey);
   if(cached)useSurvey(JSON.parse(cached));
 }catch{}
 async function publicSurvey(){
   const response=await fetch("./"+surveyPath+"?v="+Date.now(),{cache:"no-store"});
-  if(!response.ok)return null;
+  if(response.status===404)return null;
+  if(!response.ok)throw Error("تعذّر تحميل تقييمات رضا المستفيد");
   return response.json();
+
 }
-async function refreshSharedSurvey(){
-  try{
-    const data=await publicSurvey();
-    if(data&&(!survey.updatedAt||data.updatedAt>survey.updatedAt)){
-      useSurvey(data);
-      if(db?.records)apply();
-    }
-  }catch{/* Keep the last successfully loaded ratings when offline. */}
-}
+
+
+
+
+
+
+
+
+
 
 const filterValue=(r,id)=>id==="satisfaction"?(String(survey.score(r)||"غير مقيم")):id==="recipient"?recipientFor(r):id==="needAttention"||id==="reopened"?flagFilterValue(r?.[fields[id][0]]):(r?.[fields[id][0]]||"غير محدد");const ids=["status","priority","sla","scope","sub1","sub2","supervisor","city","gender","contractor","needAttention","reopened","recipient","satisfaction"],fields={status:["status","status"],priority:["priority","priority"],sla:["slmStatus","sla"],scope:["scope"],sub1:["category3"],sub2:["category4"],supervisor:["supervisor"],city:["city"],gender:["gender"],contractor:["contractor"],needAttention:["needAttention","flag"],reopened:["reopened","flag"],recipient:["recipient"],satisfaction:["satisfaction"]};function fill(){for(let id of ids){let s=$(id),title=s.options[0].text,v=s.value,[f,t]=fields[id],vals=[...new Set(db.records.map(r=>filterValue(r,id)))].sort((a,b)=>lab(t,a).localeCompare(lab(t,b),"ar"));s.innerHTML=`<option value="">${title}</option>`+vals.map(x=>`<option value="${esc(x)}">${esc(lab(t,x))}</option>`).join("");s.value=v}}
 function apply(){let q=$("q").value.toLowerCase(),from=$("from").value,to=$("to").value;F=db.records.filter(r=>(!q||[r.caseId,r.display,r.building].join(" ").toLowerCase().includes(q))&&ids.every(id=>!$(id).value||filterValue(r,id)===$(id).value)&&(!from||String(r.createdDate)>=from)&&(!to||String(r.createdDate)<=to));render()}function group(a,f){let m=new Map;for(let r of a){let k=typeof f==="function"?f(r):r[f]||"غير محدد";m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])}function bars(id,a,t){let max=Math.max(1,...a.map(x=>x[1]));$(id).innerHTML=a.map(([k,v])=>`<div class="bar"><span title="${esc(lab(t,k))}">${esc(lab(t,k))}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><b>${n(v)}</b></div>`).join("")}
@@ -2011,8 +2019,8 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
 
 <style id="alwaysPulseIndicatorFix">
-#dot{position:relative;color:#19b59f}
-#dot::after{
+:is(#dot,#surveyDot){position:relative;color:#19b59f}
+:is(#dot,#surveyDot)::after{
   content:""!important;
   position:absolute!important;
   inset:-5px!important;
@@ -2022,15 +2030,15 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
   animation:ghPulse 1.5s ease-out infinite!important;
   pointer-events:none!important;
 }
-#dot.busy,#dot.pulseBusy,#dot.pulseWarn{color:#e4b23b!important}
-#dot.pulseError{color:#d94e5d!important}
-#dot.pulseOk{color:#19b59f!important}
+:is(#dot,#surveyDot).busy,:is(#dot,#surveyDot).pulseBusy,:is(#dot,#surveyDot).pulseWarn{color:#e4b23b!important}
+:is(#dot,#surveyDot).pulseError{color:#d94e5d!important}
+:is(#dot,#surveyDot).pulseOk{color:#19b59f!important}
 </style>
 
 
 <!-- Final reset behavior: delete data.json from GitHub + wait for public deployment -->
 <style id="pulseSizeAndBusyColorFix">
-#dot::after{
+:is(#dot,#surveyDot)::after{
   inset:-2px!important;
   border-width:1.5px!important;
   animation:ghPulseSmall 1.45s ease-out infinite!important;
@@ -2039,15 +2047,15 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
   0%{transform:scale(.78);opacity:.48}
   72%,100%{transform:scale(1.28);opacity:0}
 }
-#dot.busy,#dot.pulseBusy,#dot.pulseWarn{
+:is(#dot,#surveyDot).busy,:is(#dot,#surveyDot).pulseBusy,:is(#dot,#surveyDot).pulseWarn{
   background:#e4b23b!important;
   color:#e4b23b!important;
 }
-#dot.pulseOk{
+:is(#dot,#surveyDot).pulseOk{
   background:#19b59f!important;
   color:#19b59f!important;
 }
-#dot.pulseError{
+:is(#dot,#surveyDot).pulseError{
   background:#d94e5d!important;
   color:#d94e5d!important;
 }
@@ -3476,6 +3484,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #surveyPage .surveyTools button:hover{background:#eaf9f7}
 #surveyPage .surveyTools button:disabled{opacity:.6;cursor:wait}
 #surveyNotice:not(:empty){margin:0 0 12px;color:#48626e;font-size:13px}
+#surveyPage .surveyTools{margin-inline-start:auto;justify-content:flex-end;max-width:100%}
+#surveyStatus{display:flex;align-items:center;max-width:100%;overflow-wrap:anywhere}
+#surveyDot{flex-shrink:0}
 #surveyPage .kpis{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
 #surveyPage .card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:106px;font-family:inherit;color:inherit;text-align:right}
 #surveyPage .number{font-size:clamp(23px,2vw,32px);line-height:1.25}
@@ -3533,7 +3544,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  page.innerHTML=`
  <div class="surveyHead"><h2>تقييم رضا المستفيد</h2><div class="surveyTools">
  <input id="surveyFile" type="file" accept=".xlsx" hidden>
- <button type="button" id="surveyImport" data-admin-only="true">استيراد Excel</button></div></div>
+ <button type="button" id="surveyImport" data-admin-only="true">استيراد Excel</button>
+ <div id="surveyStatus" class="update" role="status" aria-live="polite" aria-atomic="true">
+ <i id="surveyDot" class="dot pulseBusy" aria-hidden="true"></i><span id="surveyUpdated">جاري تحميل التقييمات…</span>
+ </div></div></div>
  <div id="surveyNotice" role="status"></div>
  <div class="kpis">${cards.map((title,i)=>{
    const tag=i<3?"article":"button";
@@ -3616,7 +3630,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    drawRows();
  }
  survey.draw=draw;
- refreshSharedSurvey();
+
  tab.onclick=()=>{
    document.querySelectorAll(".nav button").forEach(el=>el.classList.toggle("active",el===tab));
    for(const id of ["dash","tickets","buildings","supervisors","quality"])$(id)?.classList.add("hidden");
@@ -3627,6 +3641,28 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    apply();
  });
  const notice=$("surveyNotice");
+ let importNumber=0;
+ function surveyStatus(message,mode="pulseOk"){
+   const stamp=survey.updatedAt?fmt(survey.updatedAt):"";
+   $("surveyDot").className="dot "+mode;
+   $("surveyUpdated").textContent=stamp?message+" • "+stamp:message;
+ }
+ async function refreshSharedSurvey(){
+   try{
+     const data=await publicSurvey();
+     if(importNumber)return;
+     if(!data){
+       surveyStatus(survey.ratings.size?"نسخة محلية للتقييمات":"لا توجد تقييمات منشورة","pulseWarn");
+       return;
+     }
+     if(useSurvey(data)&&db?.records)apply();
+     if(data.updatedAt<survey.updatedAt)surveyStatus("بانتظار نشر التقييمات على الموقع","pulseWarn");
+     else surveyStatus("تم تحديث بيانات الرضا");
+   }catch{
+     if(!importNumber)surveyStatus(survey.ratings.size?"تعذّر التحقق • نسخة محلية":"تعذّر تحميل التقييمات","pulseError");
+   }
+ }
+ refreshSharedSurvey();
  const nodes=(root,tag)=>Array.from(root.getElementsByTagNameNS("*",tag));
  async function readXml(file){
    const doc=new DOMParser().parseFromString(await file.async("string"),"application/xml");
@@ -3710,6 +3746,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(!added&&!changed)return {data:remote,added,changed};
      const data={schemaVersion:1,updatedAt:new Date().toISOString(),ratings:[...next]};
      if(!admin())throw Error("انتهت جلسة الإدارة");
+     surveyStatus("جاري رفع التقييمات إلى GitHub…","pulseBusy");
      const put=await fetch(contentsUrl,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},
        body:JSON.stringify({message:"Update beneficiary survey ratings",branch:GH_SHARED.branch,sha,content:utf8Base64(JSON.stringify(data))})});
      if(put.status===409||(!sha&&put.status===422))continue;
@@ -3718,42 +3755,54 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    }
    throw Error("تغيّرت التقييمات أثناء الرفع. أعد الاستيراد للمقارنة مع آخر نسخة.");
  }
- let importNumber=0;
+
  async function confirmSurvey(data,summary,number){
    for(let i=0;i<36&&number===importNumber;i++){
      try{
        const live=await publicSurvey();
        if(number!==importNumber)return;
        if(live?.updatedAt>=data.updatedAt){
-         if(live.updatedAt>data.updatedAt){useSurvey(live);apply()}
-         notice.textContent=summary+" • التقييمات متاحة على الموقع";
+         if(useSurvey(live))apply();
+         surveyStatus("تم نشر التقييمات للجميع");
+         notice.textContent=summary;
+
          return;
        }
      }catch{}
      await new Promise(resolve=>setTimeout(resolve,4000));
    }
-   if(number===importNumber)notice.textContent=summary+" • محفوظ على GitHub، لم يتأكد نشر الموقع بعد";
+   if(number===importNumber)surveyStatus("محفوظ على GitHub • لم يتأكد النشر بعد","pulseWarn");
  }
  importBtn.onclick=()=>{if(admin())fileInput.click()};
  fileInput.onchange=async()=>{
    const file=fileInput.files[0];
    if(!admin()||!file||importBtn.disabled){fileInput.value="";return}
    const number=++importNumber;
-   importBtn.disabled=true;notice.textContent="جاري مطابقة التقييمات…";
+   importBtn.disabled=true;notice.textContent="";surveyStatus("جاري مطابقة التقييمات…","pulseBusy");
    try{
      const {entries,duplicates}=await readRatings(file);
      const requests=new Set(db.records.map(r=>survey.key(r.requestId)).filter(Boolean));
      let matched=0;
      for(const id of entries.keys())if(requests.has(id))matched++;
      if(!matched)throw Error("لا توجد أرقام طلبات مطابقة للبلاغات الحالية. لم تتغير التقييمات.");
-     notice.textContent="جاري مقارنة التقييمات مع GitHub…";
+     surveyStatus("جاري مقارنة التقييمات مع GitHub…","pulseBusy");
      const {data,added,changed}=await publishRatings(entries,requests);
-     useSurvey(data);
-     apply();
+     if(useSurvey(data))apply();
+
      const summary=`مطابق: ${n(matched)} • غير مطابق: ${n(entries.size-matched)} • مكرر: ${n(duplicates)} • جديد: ${n(added)} • محدّث: ${n(changed)}`;
-     notice.textContent=summary+(added||changed?" • تم الحفظ على GitHub، جاري التحقق من النشر…":" • لا توجد تغييرات على GitHub");
-     if(added||changed)confirmSurvey(data,summary,number);
-   }catch(e){notice.textContent="تعذّر الاستيراد — "+e.message}
+     notice.textContent=summary;
+     if(added||changed){
+       surveyStatus("تم الرفع إلى GitHub • جاري التحقق من النشر…","pulseWarn");
+       confirmSurvey(data,summary,number);
+     }else{
+       surveyStatus("لا توجد تغييرات على GitHub");
+     }
+   }catch(e){
+     surveyStatus("تعذّر تحديث التقييمات","pulseError");
+     notice.textContent=e.message;
+   }
+
+
    finally{fileInput.value="";importBtn.disabled=false}
  };
 
