@@ -55,7 +55,7 @@ try{const resetFlag="nbUnifiedSupportGithubTokenReset_20261106_v1";if(localStora
 #tickets .ticketTable th:nth-child(3){width:5%!important}
 #tickets .ticketTable th:nth-child(4){width:5.5%!important}
 #tickets .ticketTable th:nth-child(5){width:6%!important}
-#tickets .ticketTable th:nth-child(6){width:5.5%!important}
+#tickets .ticketTable th:nth-child(6){width:6%!important}
 #tickets .ticketTable th:nth-child(7){width:5.5%!important}
 #tickets .ticketTable th:nth-child(8){width:6.5%!important}
 #tickets .ticketTable th:nth-child(9){width:7%!important}
@@ -386,7 +386,7 @@ function bookmarklet(){const code=`(()=>{const P="/api/rx/application/datapage",
 function renderTickets(){if(!$("tickets")||$("tickets").classList.contains("hidden"))return;const shown=Math.min(ticketLimit,F.length),caseUrl=r=>r.recordId?`https://usc-is.onbmc.com/helix/index.html#/com.bmc.dsm.bwfa/view/com.bmc.dsm.case-lib:Case%20Edit?Case%20ID=${encodeURIComponent(r.recordId)}`:"";$("tc").textContent=n(F.length);$("ticketShown").textContent=F.length?`عرض ${n(shown)} من ${n(F.length)} بلاغ`:'لا توجد بلاغات مطابقة';$("tr").innerHTML=F.slice(0,shown).map(r=>{const url=caseUrl(r),caseCell=url?`<a href="${url}" target="_blank" rel="noopener noreferrer" title="فتح البلاغ في منصة الدعم" style="color:#079a9b;font-weight:700;text-decoration:none">${esc(r.caseId)}</a>`:esc(r.caseId);return`<tr><td>${caseCell}</td><td><span class="ticketPriorityPill ${/critical|حرج/i.test(String(r.priority||""))?"critical":/high|مرتفع/i.test(String(r.priority||""))?"high":/low|منخفض|4000/i.test(String(r.priority||""))?"low":"medium"}">${esc(lab("priority",r.priority))}</span></td><td>${esc(lab("status",r.status))}</td><td>${ticketSlaBadge(r)}</td><td>${esc(ticketFlagText(r.needAttention))}</td><td>${esc(ticketFlagText(r.reopened))}</td><td>${esc(r.supervisor)}</td><td>${esc(r.contractor)}</td><td>${esc(r.scope||mainScope(r.category2)||"—")}</td><td>${fmt(r.createdDate)}</td><td>${esc(r.building)}</td><td>${esc(r.display)}</td><td>${esc(r.gender)}</td><td class="ticketDescription" title="${esc(r.description)}">${esc(r.description||"—")}</td></tr>`}).join("")}
 function ticketXlsx(rows){const xe=v=>String(v??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),letters="ABCDEFGHIJK",widths=[19,12,16,16,18,20,22,38,16,12,60],cols=widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join(""),data=rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>`<c r="${letters[ci]}${ri+1}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`).join("")}</row>`).join(""),sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData><autoFilter ref="A1:K${Math.max(1,rows.length)}"/></worksheet>`;return zipFiles2([["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],["_rels/.rels",`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="البلاغات" sheetId="1" r:id="rId1"/></sheets></workbook>`],["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],["xl/worksheets/sheet1.xml",sheet]])}
 function exportTickets(){const headers=["رقم البلاغ","الأولوية","الحالة","حالة SLA","اسم المشرف","اسم المقاول","تاريخ الإنشاء","اسم المدرسة","الرقم الوزاري","النوع","الوصف"],rows=[headers,...F.map(r=>[r.caseId,lab("priority",r.priority),lab("status",r.status),lab("sla",r.slmStatus),r.supervisor,r.contractor,fmt(r.createdDate),r.building,r.display,r.gender,r.description||""])],a=document.createElement("a"),url=URL.createObjectURL(ticketXlsx(rows));a.href=url;a.download="بلاغات_الدعم_حسب_الفلاتر.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
-function setupTickets(){const section=$("tickets");section.innerHTML=`<div class="ticketHero"><div class="ticketHeading"><span>سجل بلاغات الدعم الموحد</span><small>تفاصيل البلاغات طبقًا للفلاتر المحددة</small></div><div class="ticketActions"><button id="ticketImport" class="fetch" type="button">استيراد ملف JSON</button><button id="ticketExport" class="ticketExport" type="button">تصدير Excel</button></div><div class="ticketCounter"><span>عدد البلاغات المعروضة</span><strong id="tc">0</strong></div></div><article class="box panel ticketPanel"><div class="tabletop"><h2>تفاصيل البلاغات</h2><div class="ticketShownTools"><span id="ticketShown">لا توجد بلاغات</span><button id="ticketBulkPdf" class="ticketBulkPdf" type="button">تقرير البلاغات المعروضة PDF</button><button id="ticketSupervisorPdfs" class="ticketBulkPdf" type="button">تحميل تقارير المشرفين ZIP</button></div></div><div class="tablewrap ticketTableWrap"><table class="ticketTable"><thead><tr><th>رقم البلاغ</th><th data-extra="attachments">المرفقات</th><th>الأولوية</th><th>الحالة</th><th class="slaColumn">حالة SLA</th><th data-extra="countdown">المتبقي للاختراق</th><th data-extra="reopened">معاد فتحه</th><th>اسم المشرف</th><th>اسم المقاول</th><th data-extra="scopeMain">النطاق الرئيسي</th><th>تاريخ الإنشاء</th><th>اسم المدرسة</th><th>الرقم الوزاري</th><th>النوع</th><th>الوصف</th></tr></thead><tbody id="tr"></tbody></table></div><button id="ticketMore" class="ticketMore" type="button" hidden>عرض المزيد</button></article>`;const st=document.createElement("style");st.textContent=`.ticketHero{display:grid;grid-template-columns:minmax(260px,1fr) auto 230px;gap:14px;align-items:center;margin-bottom:14px}.ticketHeading,.ticketCounter{background:#fff;border:1px solid #dce6e9;border-radius:12px;padding:16px 18px;box-shadow:0 5px 18px #1738430d}.ticketHeading span{display:block;color:#18313d;font-size:20px;font-weight:800}.ticketHeading small{display:block;color:#7a8b93;margin-top:5px}.ticketActions{display:flex;gap:9px}.ticketExport,.ticketMore{border:0;border-radius:8px;padding:10px 15px;background:#fff;color:#087d76;border:1px solid #0aa095;font:inherit;font-weight:800;cursor:pointer;transition:.2s}.ticketExport:hover,.ticketMore:hover{background:#eaf8f6;transform:translateY(-1px)}.ticketCounter{border-right:5px solid #12aa9e}.ticketCounter span{display:block;color:#74858d;font-size:12px}.ticketCounter strong{display:block;color:#16323e;font-size:34px;margin-top:3px}.ticketPanel{padding:0;overflow:hidden}.ticketPanel .tabletop{padding:15px 17px;margin:0;border-bottom:1px solid #e1e8eb}.ticketTableWrap{max-height:620px}.ticketTable{min-width:1500px}.ticketTable th{position:sticky;top:0;z-index:2;background:#edf6f6;color:#29444f}.ticketTable td,.ticketTable th{white-space:nowrap}.ticketTable td.ticketDescription{min-width:330px;max-width:430px;overflow:hidden;text-overflow:ellipsis}.ticketMore{display:block;margin:12px auto}.ticketMore[hidden]{display:none}.ticketShownTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ticketBulkPdf{border:1px solid #0aa095;background:#fff;color:#087d76;border-radius:8px;padding:8px 13px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:.2s;white-space:nowrap}.ticketBulkPdf:hover{background:#eaf8f6;transform:translateY(-1px)}.ticketBulkPdf:disabled{opacity:.55;cursor:wait;transform:none}@media(max-width:900px){.ticketHero{grid-template-columns:1fr}.ticketActions{justify-content:flex-start}}`;document.head.append(st);$("ticketImport").onclick=()=>[...document.querySelectorAll(".topActions button")].find(b=>b.textContent.includes("استيراد ملف JSON"))?.click();$("ticketExport").onclick=exportTickets;$("ticketBulkPdf").onclick=()=>window.exportDisplayedTicketsPdf?.();$("ticketMore").onclick=()=>{ticketLimit+=250;renderTickets()};window.renderTicketTab=renderTickets}
+function setupTickets(){const section=$("tickets");section.innerHTML=`<div class="ticketHero"><div class="ticketHeading"><span>سجل بلاغات الدعم الموحد</span><small>تفاصيل البلاغات طبقًا للفلاتر المحددة</small></div><div class="ticketActions"><button id="ticketImport" class="fetch" type="button">استيراد ملف JSON</button><button id="ticketExport" class="ticketExport" type="button">تصدير Excel</button></div><div class="ticketCounter"><span>عدد البلاغات المعروضة</span><strong id="tc">0</strong></div></div><article class="box panel ticketPanel"><div class="tabletop"><h2>تفاصيل البلاغات</h2><div class="ticketShownTools"><span id="ticketShown">لا توجد بلاغات</span><button id="ticketBulkPdf" class="ticketBulkPdf" type="button">تقرير البلاغات المعروضة PDF</button><button id="ticketSupervisorPdfs" class="ticketBulkPdf" type="button">تحميل تقارير المشرفين ZIP</button></div></div><div class="tablewrap ticketTableWrap"><table class="ticketTable"><thead><tr><th>رقم البلاغ</th><th data-extra="rating">التقييم</th><th data-extra="attachments">المرفقات</th><th>الأولوية</th><th>الحالة</th><th class="slaColumn">حالة SLA</th><th data-extra="countdown">المتبقي للاختراق</th><th>اسم المشرف</th><th>اسم المقاول</th><th data-extra="scopeMain">النطاق الرئيسي</th><th>تاريخ الإنشاء</th><th>اسم المدرسة</th><th>الرقم الوزاري</th><th>النوع</th><th>الوصف</th></tr></thead><tbody id="tr"></tbody></table></div><button id="ticketMore" class="ticketMore" type="button" hidden>عرض المزيد</button></article>`;const st=document.createElement("style");st.textContent=`.ticketHero{display:grid;grid-template-columns:minmax(260px,1fr) auto 230px;gap:14px;align-items:center;margin-bottom:14px}.ticketHeading,.ticketCounter{background:#fff;border:1px solid #dce6e9;border-radius:12px;padding:16px 18px;box-shadow:0 5px 18px #1738430d}.ticketHeading span{display:block;color:#18313d;font-size:20px;font-weight:800}.ticketHeading small{display:block;color:#7a8b93;margin-top:5px}.ticketActions{display:flex;gap:9px}.ticketExport,.ticketMore{border:0;border-radius:8px;padding:10px 15px;background:#fff;color:#087d76;border:1px solid #0aa095;font:inherit;font-weight:800;cursor:pointer;transition:.2s}.ticketExport:hover,.ticketMore:hover{background:#eaf8f6;transform:translateY(-1px)}.ticketCounter{border-right:5px solid #12aa9e}.ticketCounter span{display:block;color:#74858d;font-size:12px}.ticketCounter strong{display:block;color:#16323e;font-size:34px;margin-top:3px}.ticketPanel{padding:0;overflow:hidden}.ticketPanel .tabletop{padding:15px 17px;margin:0;border-bottom:1px solid #e1e8eb}.ticketTableWrap{max-height:620px}.ticketTable{min-width:1500px}.ticketTable th{position:sticky;top:0;z-index:2;background:#edf6f6;color:#29444f}.ticketTable td,.ticketTable th{white-space:nowrap}.ticketTable td.ticketDescription{min-width:330px;max-width:430px;overflow:hidden;text-overflow:ellipsis}.ticketMore{display:block;margin:12px auto}.ticketMore[hidden]{display:none}.ticketShownTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ticketBulkPdf{border:1px solid #0aa095;background:#fff;color:#087d76;border-radius:8px;padding:8px 13px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:.2s;white-space:nowrap}.ticketBulkPdf:hover{background:#eaf8f6;transform:translateY(-1px)}.ticketBulkPdf:disabled{opacity:.55;cursor:wait;transform:none}@media(max-width:900px){.ticketHero{grid-template-columns:1fr}.ticketActions{justify-content:flex-start}}`;document.head.append(st);$("ticketImport").onclick=()=>[...document.querySelectorAll(".topActions button")].find(b=>b.textContent.includes("استيراد ملف JSON"))?.click();$("ticketExport").onclick=exportTickets;$("ticketBulkPdf").onclick=()=>window.exportDisplayedTicketsPdf?.();$("ticketMore").onclick=()=>{ticketLimit+=250;renderTickets()};window.renderTicketTab=renderTickets}
 function upgrade(){window.name="supportDashboard";const u=$("updated").parentElement,wrap=document.createElement("div");wrap.className="topActions";u.parentNode.insertBefore(wrap,u);wrap.append(u);const tool=document.createElement("a");tool.className="fetch bookmark";tool.textContent="أداة جلب التحديث";tool.title="اسحب الزر إلى المفضلة، ثم اضغطه هنا لفتح المنصة";tool.href=bookmarklet();tool.onclick=e=>{e.preventDefault();state("تم فتح المنصة بالطريقة الصحيحة — اضغط أداة المفضلة ثم حدّث جدول البلاغات",true);window.__bmcSupportWindow=window.open(BMC,"bmc_support_cases")};const hint=document.createElement("span");hint.className="toolHint";hint.textContent="اسحب الأداة للمفضلة مرة واحدة، واضغط الزر هنا قبل كل تحديث";wrap.prepend(hint);wrap.prepend(tool);
 const importBtn=document.createElement("button"),jsonInput=document.createElement("input");importBtn.className="fetch";importBtn.type="button";importBtn.textContent="استيراد ملف JSON";jsonInput.type="file";jsonInput.accept="application/json,.json";jsonInput.hidden=true;importBtn.onclick=()=>jsonInput.click();jsonInput.onchange=async()=>{const file=jsonInput.files?.[0];if(!file)return;state("جاري استيراد ملف JSON…",true);try{const packet=JSON.parse(await file.text());if(packet?.type!=="BMC_CASES_UPDATE"||!Array.isArray(packet.rows))throw Error("الملف ليس ملف تحديث صحيحًا");await importJsonPacket(packet)}catch(e){state("تعذر الاستيراد • "+e.message)}finally{jsonInput.value=""}};wrap.prepend(jsonInput);wrap.prepend(importBtn);const f=$("from"),t=$("to");f.type="date";t.type="date";f.title="من تاريخ";t.title="إلى تاريخ";const dc=document.createElement("details");dc.className="dateCombo";dc.innerHTML='<summary>التاريخ والوقت</summary><div class="dateMenu"><b>من</b><span id="fromSlot"></span><input id="fromTime" type="time" value="00:00"><b>إلى</b><span id="toSlot"></span><input id="toTime" type="time" value="23:59"></div>';f.parentNode.insertBefore(dc,f);$("fromSlot").append(f);$("toSlot").append(t);$("fromTime").onchange=enhancedApply;$("toTime").onchange=enhancedApply;
 const attSelect=$("needAttention"),reoSelect=$("reopened");if(attSelect&&reoSelect&&dc){const flagRow=document.createElement("div");flagRow.className="attentionReopenedRow";dc.parentNode.insertBefore(flagRow,dc);flagRow.append(attSelect,reoSelect,$("recipient"),$("satisfaction"),dc)}
@@ -479,9 +479,9 @@ function filterRows(ignoreId=""){
   if(!ids.some(id=>id!==ignoreId&&sel[id]?.size))return rows;
   return rows.filter(r=>ids.every(id=>id===ignoreId||!sel[id]?.size||sel[id].has(filterValue(r,id))))
 }
-function buildMulti(){for(const id of ids){const s=$(id);if(!s||!s.options.length)continue;const [field,type]=fields[id];let title=id==="sub1"?"النطاق الفرعي 1":s.options[0].textContent,values=(id==="satisfaction"?["1","2","3","4","5","غير مقيم"]:[...new Set(filterRows(id).map(r=>filterValue(r,id)))].sort((a,b)=>lab(type,a).localeCompare(lab(type,b),"ar"))).map(v=>({v,t:lab(type,v)}));sel[id]??=new Set;let d=s.nextElementSibling;if(!d?.classList.contains("multi")){d=document.createElement("details");d.className="multi";s.hidden=true;s.after(d)}let checked=values.filter(x=>sel[id].has(x.v)),wasOpen=d.open;d.innerHTML=`<summary>${checked.length?checked.length===values.length?"الكل":checked.length+" محدد":title}</summary><div class="multiMenu"><label><input type="checkbox" data-all ${checked.length===values.length&&values.length?"checked":""}> اختيار الكل</label>${values.map(x=>`<label><input type="checkbox" value="${esc(x.v)}" ${sel[id].has(x.v)?"checked":""}> ${esc(x.t)}</label>`).join("")}</div>`;d.open=wasOpen;d.querySelector("[data-all]").onchange=e=>{sel[id]=new Set(e.target.checked?values.map(x=>x.v):[]);enhancedApply()};d.querySelectorAll("input:not([data-all])").forEach(x=>x.onchange=()=>{x.checked?sel[id].add(x.value):sel[id].delete(x.value);enhancedApply()})}}
+function buildMulti(){for(const id of ids){const s=$(id);if(!s||!s.options.length)continue;const [field,type]=fields[id];let title=id==="sub1"?"النطاق الفرعي 1":s.options[0].textContent,values=[...new Set(filterRows(id).map(r=>filterValue(r,id)))].sort((a,b)=>id==="satisfaction"?(Number(a)||6)-(Number(b)||6):lab(type,a).localeCompare(lab(type,b),"ar")).map(v=>({v,t:lab(type,v)}));sel[id]??=new Set;let d=s.nextElementSibling;if(!d?.classList.contains("multi")){d=document.createElement("details");d.className="multi";s.hidden=true;s.after(d)}let checked=values.filter(x=>sel[id].has(x.v)),wasOpen=d.open;d.innerHTML=`<summary>${checked.length?checked.length===values.length?"الكل":checked.length+" محدد":title}</summary><div class="multiMenu"><label><input type="checkbox" data-all ${checked.length===values.length&&values.length?"checked":""}> اختيار الكل</label>${values.map(x=>`<label><input type="checkbox" value="${esc(x.v)}" ${sel[id].has(x.v)?"checked":""}> ${esc(x.t)}</label>`).join("")}</div>`;d.open=wasOpen;d.querySelector("[data-all]").onchange=e=>{sel[id]=new Set(e.target.checked?values.map(x=>x.v):[]);enhancedApply()};d.querySelectorAll("input:not([data-all])").forEach(x=>x.onchange=()=>{x.checked?sel[id].add(x.value):sel[id].delete(x.value);enhancedApply()})}}
 fill=function(){};
-function enhancedApply(){ticketLimit=250;F=filterRows();buildMulti();enhancedRender();survey.draw?.();window.renderSupervisorTable?.()}
+function enhancedApply(){ticketLimit=250;F=filterRows();buildMulti();window.refreshFilterDates?.();enhancedRender();survey.draw?.();window.renderSupervisorTable?.()}
 apply=enhancedApply;
 function mini(id,a){const count=x=>a.filter(r=>r.slmStatus===x).length;$(id).innerHTML=`<span>ضمن المهلة: <b>${n(count("Within Time Limit"))}</b></span><span>تحذير: <b>${n(count("Warning"))}</b></span><span>مخترق: <b>${n(count("Breached"))}</b></span>`}
 function miniClosed(a){mini("slaClosed",a)}
@@ -945,8 +945,7 @@ window.renderSupervisorTable=renderSupervisorTable;
  const displayDate=v=>{if(!v)return"";const p=String(v).split("-");return p.length===3?`${pad(p[2])}/${pad(p[1])}/${p[0]}`:String(v)};
  const displayTime=v=>{if(!v)return"";const p=String(v).split(":");let h=Number(p[0]),m=p[1]||"00";if(!Number.isFinite(h))return String(v);const ap=h>=12?"م":"ص";h=h%12||12;return `${h}:${m} ${ap}`};
  const getDataRange=()=>{
-  let records=[];
-  try{records=(typeof db!=="undefined"&&Array.isArray(db?.records))?db.records:[]}catch(e){}
+  const records=Array.isArray(F)?F:[];
   let from="",to="",closedFrom="",closedTo="";
   for(const r of records){
     const closed=closedStamp(r);
@@ -967,11 +966,12 @@ window.renderSupervisorTable=renderSupervisorTable;
   const refresh=(range=getDataRange())=>{
    const base=range[side]||"",baseDate=base.slice(0,10),baseTime=base.slice(11,16);
    const chosenDate=date.value||baseDate;
-   const chosenTime=time.value||(date.value?(index%2===0?"00:00":"23:59"):baseTime);
+   const defaultTime=index%2===0?"00:00":"23:59";
+   const chosenTime=date.value||time.value&&time.value!==defaultTime ? time.value||defaultTime : baseTime;
    const d=displayDate(chosenDate),t=displayTime(chosenTime);
    summary.innerHTML=d?`<span class="dateFilterTitle">${title}</span><span class="dateFilterValue">${d} • ${t}</span>`:`<span class="dateFilterTitle">${title}</span>`;
   };
-  date.addEventListener("change",()=>refresh());time.addEventListener("change",()=>refresh());bindings.push(refresh);
+  bindings.push(refresh);
  };
  bind("from","fromTime","من",0,"from");bind("to","toTime","إلى",1,"to");
  bind("closedFrom","closedFromTime","من",2,"closedFrom");bind("closedTo","closedToTime","إلى",3,"closedTo");
@@ -979,9 +979,8 @@ window.renderSupervisorTable=renderSupervisorTable;
    const range=getDataRange();
    bindings.forEach(fn=>fn(range));
  };
- document.getElementById("clear").addEventListener("click",refreshAll);
- refreshAll();setTimeout(refreshAll,150);setTimeout(refreshAll,500);setTimeout(refreshAll,1200);setTimeout(refreshAll,2500);
- const updated=document.getElementById("updated");if(updated)new MutationObserver(()=>setTimeout(refreshAll,0)).observe(updated,{childList:true,subtree:true,characterData:true});
+ window.refreshFilterDates=refreshAll;
+ refreshAll();
 })();
 </script>
 
@@ -1088,8 +1087,8 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 .ticketTable th:nth-child(2){width:4.5%}
 .ticketTable th:nth-child(3){width:5.5%}
 .ticketTable th:nth-child(4){width:5.5%}
-#tickets .ticketTable tr > :nth-child(7){display:none!important}
-#tickets .ticketTable th:nth-child(6){width:8%!important}
+#tickets .ticketTable .ticketRating{font-weight:700;font-variant-numeric:tabular-nums}
+#tickets .ticketTable th:nth-child(7){width:8%!important}
 #tickets .ticketTable .ticketCountdown{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:800;color:#087d58}
 #tickets .ticketTable .ticketCountdown.soon{color:#c15700}
 #tickets .ticketTable .ticketCountdown.urgent{color:#cf2035}
@@ -1105,19 +1104,20 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 .ticketTable th:nth-child(14){width:18%}
 @media(max-width:700px){
  .ticketTable td:nth-child(1):before{content:"رقم البلاغ"}
- .ticketTable td:nth-child(2):before{content:"الأولوية"}
- .ticketTable td:nth-child(3):before{content:"الحالة"}
- .ticketTable td:nth-child(4):before{content:"حالة SLA"}
- .ticketTable td:nth-child(5):before{content:"بحاجة للانتباه"}
- .ticketTable td:nth-child(6):before{content:"المتبقي للاختراق"}
- .ticketTable td:nth-child(7):before{content:"اسم المشرف"}
- .ticketTable td:nth-child(8):before{content:"اسم المقاول"}
- .ticketTable td:nth-child(9):before{content:"النطاق الرئيسي"}
- .ticketTable td:nth-child(10):before{content:"تاريخ الإنشاء"}
- .ticketTable td:nth-child(11):before{content:"اسم المدرسة"}
- .ticketTable td:nth-child(12):before{content:"الرقم الوزاري"}
- .ticketTable td:nth-child(13):before{content:"النوع"}
- .ticketTable td:nth-child(14):before{content:"الوصف"}
+ .ticketTable td:nth-child(2):before{content:"التقييم"}
+ .ticketTable td:nth-child(3):before{content:"المرفقات"}
+ .ticketTable td:nth-child(4):before{content:"الأولوية"}
+ .ticketTable td:nth-child(5):before{content:"الحالة"}
+ .ticketTable td:nth-child(6):before{content:"حالة SLA"}
+ .ticketTable td:nth-child(7):before{content:"المتبقي للاختراق"}
+ .ticketTable td:nth-child(8):before{content:"اسم المشرف"}
+ .ticketTable td:nth-child(9):before{content:"اسم المقاول"}
+ .ticketTable td:nth-child(10):before{content:"النطاق الرئيسي"}
+ .ticketTable td:nth-child(11):before{content:"تاريخ الإنشاء"}
+ .ticketTable td:nth-child(12):before{content:"اسم المدرسة"}
+ .ticketTable td:nth-child(13):before{content:"الرقم الوزاري"}
+ .ticketTable td:nth-child(14):before{content:"النوع"}
+ .ticketTable td:nth-child(15):before{content:"الوصف"}
 }
 </style>
 <script id="ticketScopeExportPatchScript">
@@ -1249,7 +1249,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
       const source=(typeof F!=="undefined" && Array.isArray(F)) ? F : [];
       const headers=[
-        "رقم البلاغ الفرعى","رقم البلاغ الرئيسي","الأولوية","الحالة","حالة SLA","بحاجة الى الانتباه","معاد فتحة",
+        "رقم البلاغ الفرعى","رقم البلاغ الرئيسي","التقييم","الأولوية","الحالة","حالة SLA","بحاجة الى الانتباه","معاد فتحة",
         "اسم المشرف","اسم المقاول","النطاق الرئيسي","النطاق الفرعى 1","اسم المدرسة","الرقم الوزاري","النوع",
         "الوصف","وصف الحل","تاريخ الانشاء","تاريخ الحل","متوسط زمن الحل"
       ];
@@ -1266,6 +1266,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
       const rows=[headers,...source.map(r=>[
         r?.caseId??"",
         r?.requestId??"",
+        survey.score(r)||"-",
         (typeof lab==="function"?lab("priority",r?.priority):r?.priority)??"",
         (typeof lab==="function"?lab("status",r?.status):r?.status)??"",
         (typeof lab==="function"?lab("sla",r?.slmStatus):r?.slmStatus)??"",
@@ -1287,14 +1288,14 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
       const maxCols=headers.length;
       const lastCol=colName(maxCols);
-      const widths=[19,22,12,16,18,18,20,22,18,22,20,38,16,12,60,60,23,23,20];
+      const widths=[19,22,12,12,16,18,18,20,22,18,22,20,38,16,12,60,60,23,23,20];
       const cols=widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
 
       const sheetRows=rows.map((row,ri)=>
         `<row r="${ri+1}">`+
         row.map((v,ci)=>
-          (ci===18 && ri>0 && typeof v==="number" && Number.isFinite(v))
-            ? `<c r="${colName(ci+1)}${ri+1}" s="1"><v>${v}</v></c>`
+          ((ci===2||ci===19) && ri>0 && typeof v==="number" && Number.isFinite(v))
+            ? `<c r="${colName(ci+1)}${ri+1}" s="${ci===19?1:0}"><v>${v}</v></c>`
             : `<c r="${colName(ci+1)}${ri+1}" s="0" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`).join("")+
         `</row>`
       ).join("");
@@ -1512,8 +1513,8 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
   const collator = new Intl.Collator("ar", {numeric:true, sensitivity:"base"});
   const priorityRank = {Low:1, Medium:2, High:3, Critical:4};
   const sortValues = [
-    r=>r.caseId, null, r=>priorityRank[r.priority], r=>lab("status",r.status),
-    r=>lab("sla",r.slmStatus), ticketDeadline, null, r=>r.supervisor,
+    r=>r.caseId, r=>survey.score(r)||null, null, r=>priorityRank[r.priority], r=>lab("status",r.status),
+    r=>lab("sla",r.slmStatus), ticketDeadline, r=>r.supervisor,
     r=>r.contractor, r=>r.scope||mainScope(r.category2), ticketCreatedTime,
     r=>r.building, r=>r.display, r=>r.gender, r=>r.description
   ];
@@ -1620,12 +1621,14 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
     return `<tr>
       <td>${caseCell}</td>
+
+      <td class="ticketRating">${survey.score(r)||"-"}</td>
       <td class="ticketAttachments"><button class="attachmentViewBtn" type="button" data-record-id="${esc(r.recordId||"")}" data-case-id="${esc(r.caseId||"")}" data-building="${esc(r.building||"")}" data-ministry="${esc(r.display||r.ministryNumber||"")}" data-created-date="${esc(r.createdDate||"")}" data-type="${esc(r.gender||"")}" data-supervisor="${esc(r.supervisor||"")}" data-contractor="${esc(r.contractor||"")}" data-scope="${esc(r.scope||mainScope(r.category2)||"")}" data-description="${esc(r.description||"")}" ${r.recordId?"":"disabled"}>عرض</button></td>
       <td><span class="ticketPriorityPill ${/critical|حرج/i.test(String(r.priority||""))?"critical":/high|مرتفع/i.test(String(r.priority||""))?"high":/low|منخفض|4000/i.test(String(r.priority||""))?"low":"medium"}">${esc(lab("priority",r.priority))}</span></td>
       <td>${esc(lab("status",r.status))}</td>
       <td>${ticketSlaBadge(r)}</td>
       ${countdownCell(r)}
-      <td>${esc(flagText(r.reopened))}</td>
+
       <td>${esc(r.supervisor)}</td>
       <td>${esc(r.contractor)}</td>
       <td>${esc(r.scope||mainScope(r.category2)||"—")}</td>
@@ -2101,7 +2104,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
 
 <style id="ticketAttachmentsVerifiedStyle">
-.ticketTable{min-width:0!important;width:100%!important}.ticketTable th:nth-child(14){width:17%!important}.ticketTable th:nth-child(15){width:7%!important}.ticketAttachments{text-align:center!important;vertical-align:middle!important}.attachmentViewBtn{min-width:54px;border:1px solid #0aa095;background:#fff;color:#087d76;border-radius:7px;padding:6px 9px;font:inherit;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap}.attachmentViewBtn:hover{background:#eaf8f6}.attachmentViewBtn:disabled{opacity:.4;cursor:not-allowed}.attachmentViewBtn.loading{pointer-events:none;opacity:.65}.ticketAttachmentOverlay{position:fixed;inset:0;background:rgba(10,24,31,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px}.ticketAttachmentModal{width:min(1180px,96vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.3);padding:18px;direction:rtl}.ticketAttachmentHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.ticketAttachmentHead h3{margin:0;font-size:18px;color:#20323b}.ticketAttachmentClose{border:0;background:#eef3f5;border-radius:10px;width:38px;height:38px;font-size:22px;cursor:pointer;color:#243640}.ticketAttachmentInfo{font-size:13px;color:#405862;margin:0 0 14px;padding:10px 12px;background:#f7fafb;border:1px solid #e1eaed;border-radius:10px;line-height:1.8}.ticketAttachmentInfo strong{color:#20323b}.ticketAttachmentDescription{white-space:normal}.ticketAttachmentGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ticketAttachmentCard{border:1px solid #dfe8eb;border-radius:12px;overflow:hidden;background:#f7fafb}.ticketAttachmentCard img{width:100%;height:410px;object-fit:contain;display:block;background:#eef3f5}.ticketAttachmentPages{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;padding:8px;background:#eef3f5}.ticketAttachmentCard.pdfPagesCard{grid-column:1/-1}.ticketAttachmentCard.pdfPagesCard .ticketAttachmentPages{display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;overflow-x:auto;direction:rtl}.ticketAttachmentCard.pdfPagesCard .ticketAttachmentPage{flex:1 1 0;min-width:0}.ticketAttachmentPage{min-width:0;background:#fff;border-radius:8px;overflow:hidden}.ticketAttachmentPage img{height:330px!important}.ticketAttachmentPageName{font-size:10px;color:#61747c;text-align:center;padding:5px;background:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ticketAttachmentName{padding:9px 10px;font-size:12px;color:#425761;text-align:center;background:#fff}.ticketAttachmentEmpty{padding:36px;text-align:center;color:#6d7f87;border:1px dashed #ccd9dd;border-radius:12px}@media(max-width:700px){.ticketTable td:nth-child(2):before{content:"المرفقات"!important}.ticketAttachmentGrid{grid-template-columns:1fr}.ticketAttachmentCard img{height:340px}}
+.ticketTable{min-width:0!important;width:100%!important}.ticketTable th:nth-child(14){width:17%!important}.ticketTable th:nth-child(15){width:7%!important}.ticketAttachments{text-align:center!important;vertical-align:middle!important}.attachmentViewBtn{min-width:54px;border:1px solid #0aa095;background:#fff;color:#087d76;border-radius:7px;padding:6px 9px;font:inherit;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap}.attachmentViewBtn:hover{background:#eaf8f6}.attachmentViewBtn:disabled{opacity:.4;cursor:not-allowed}.attachmentViewBtn.loading{pointer-events:none;opacity:.65}.ticketAttachmentOverlay{position:fixed;inset:0;background:rgba(10,24,31,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px}.ticketAttachmentModal{width:min(1180px,96vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 22px 70px rgba(0,0,0,.3);padding:18px;direction:rtl}.ticketAttachmentHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.ticketAttachmentHead h3{margin:0;font-size:18px;color:#20323b}.ticketAttachmentClose{border:0;background:#eef3f5;border-radius:10px;width:38px;height:38px;font-size:22px;cursor:pointer;color:#243640}.ticketAttachmentInfo{font-size:13px;color:#405862;margin:0 0 14px;padding:10px 12px;background:#f7fafb;border:1px solid #e1eaed;border-radius:10px;line-height:1.8}.ticketAttachmentInfo strong{color:#20323b}.ticketAttachmentDescription{white-space:normal}.ticketAttachmentGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ticketAttachmentCard{border:1px solid #dfe8eb;border-radius:12px;overflow:hidden;background:#f7fafb}.ticketAttachmentCard img{width:100%;height:410px;object-fit:contain;display:block;background:#eef3f5}.ticketAttachmentPages{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;padding:8px;background:#eef3f5}.ticketAttachmentCard.pdfPagesCard{grid-column:1/-1}.ticketAttachmentCard.pdfPagesCard .ticketAttachmentPages{display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;overflow-x:auto;direction:rtl}.ticketAttachmentCard.pdfPagesCard .ticketAttachmentPage{flex:1 1 0;min-width:0}.ticketAttachmentPage{min-width:0;background:#fff;border-radius:8px;overflow:hidden}.ticketAttachmentPage img{height:330px!important}.ticketAttachmentPageName{font-size:10px;color:#61747c;text-align:center;padding:5px;background:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ticketAttachmentName{padding:9px 10px;font-size:12px;color:#425761;text-align:center;background:#fff}.ticketAttachmentEmpty{padding:36px;text-align:center;color:#6d7f87;border:1px dashed #ccd9dd;border-radius:12px}@media(max-width:700px){.ticketTable td:nth-child(3):before{content:"المرفقات"!important}.ticketAttachmentGrid{grid-template-columns:1fr}.ticketAttachmentCard img{height:340px}}
 
 .ticketAttachmentModal .supervisorHighlight{
  display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;
@@ -3398,7 +3401,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #surveyPage [aria-sort="ascending"] .surveySort::after{content:"↑";opacity:1;color:#087d76}
 #surveyPage [aria-sort="descending"] .surveySort::after{content:"↓";opacity:1;color:#087d76}
 #surveyPage .surveyGrid{overflow-x:auto}
-#surveyPage .surveyGrid table{min-width:630px}
+#surveyPage .sentimentStack{display:grid;gap:12px;width:min(100%,235px)}
+#surveyPage .sentiment{--ink:#087e69;--tint:#e7f7f1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 16px;padding:14px 18px;border-radius:12px;border:1px solid #e0eaec;border-inline-start:4px solid var(--ink);background:white;box-shadow:0 3px 12px #19384408}
+#surveyPage .sentiment.low{--ink:#bc4050;--tint:#fff0f1}
+#surveyPage .sentiment strong{font-size:15px;color:var(--ink)}
+#surveyPage .sentiment small{color:#607985;font-size:12px}
+#surveyPage .sentiment b{font-size:24px;line-height:1.3;justify-self:start}
+#surveyPage .sentiment span{background:var(--tint);color:var(--ink);font-size:14px;font-weight:800;padding:4px 9px;border-radius:7px;justify-self:end}
+#surveyPage .surveyGrid tbody td:nth-child(5){color:#087e69;font-weight:700}
+#surveyPage .surveyGrid tbody td:nth-child(6){color:#bc4050;font-weight:700}
+@media(max-width:1200px){#surveyPage .sentimentStack{width:min(100%,540px);grid-template-columns:repeat(2,minmax(0,1fr));order:3}}
+@media(max-width:560px){#surveyPage .sentimentStack{grid-template-columns:1fr}}
+#surveyPage .surveyGrid table{min-width:800px}
 #surveyPage .surveyGrid tbody tr:nth-child(even){background:#fafcfc}
 #surveyPage .surveyGrid tbody tr:hover{background:#eff8f7}
 @media(max-width:1150px){#surveyPage .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -3415,29 +3429,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  page.id="surveyPage";page.className="hidden";
  $("supervisors").after(page);
  const cards=["نسبة التقييم (4 و 5)","متوسط تقييم الحالة","عدد الاستبيانات المرسلة","عدد التقييمات المكتملة","عدد التقييمات المتبقية"];
- const headings=["اسم المشرف","إجمالي عدد الاستبيانات","الاستبيانات المكتملة","الاستبيانات المتبقية","النسبة"];
+ const headings=["اسم المشرف","إجمالي عدد الاستبيانات","الاستبيانات المكتملة","الاستبيانات المتبقية","راضٍ","غير راضٍ","النسبة"];
  const colors=["","#ec3853","#ff9132","#ffd440","#367af1","#69bc5e"];
  const scores=[5,4,3,2,1];
  page.innerHTML=`
  <div class="surveyHead"><h2>تقييم رضا المستفيد</h2><div class="surveyTools">
  <input id="surveyFile" type="file" accept=".xlsx" hidden>
- <button type="button" id="surveyImport" data-admin-only="true">استيراد Excel</button><button type="button" id="surveyExport">تصدير Excel</button></div></div>
+ <button type="button" id="surveyImport" data-admin-only="true">استيراد Excel</button></div></div>
  <div id="surveyNotice" role="status"></div>
  <div class="kpis">${cards.map((title,i)=>{
    const tag=i<3?"article":"button";
    return `<${tag} class="card${i<3?"":" clickable"}" ${i<3?"":'type="button" data-mode="'+(i===3?"done":"pending")+'"'}><span class="label">${title}</span><span dir="ltr" class="number">0</span></${tag}>`;
  }).join("")}</div>
- <article class="box"><h3>تقييم المسح العام</h3><div class="surveyPlot"><div id="surveyRing" role="img"></div>
+ <article class="box"><h3>تقييم المسح العام</h3><div class="surveyPlot"><div class="sentimentStack">
+ <div class="sentiment"><strong>راضٍ</strong><small>تقييم 4 و5</small><b dir="ltr" id="happyCount"></b><span dir="ltr" id="happyPercent"></span></div>
+ <div class="sentiment low"><strong>غير راضٍ</strong><small>تقييم 1 إلى 3</small><b dir="ltr" id="unhappyCount"></b><span dir="ltr" id="unhappyPercent"></span></div>
+ </div><div id="surveyRing" role="img"></div>
  <table class="surveyLegend"><thead><tr><th>التقييم</th><th>عدد التقييمات</th><th>النسبة</th></tr></thead><tbody id="surveyBreakdown"></tbody></table></div></article>
  <article class="box"><h3>تقييمات المشرفين</h3><div class="surveyGrid"><table><thead><tr>${headings.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody id="surveySupervisors"></tbody></table></div></article>`;
  const percent=(a,b)=>slaPercent(a,b)+"%";
- let sortIndex=4,sortDirection=-1,currentRows=[];
+ let sortIndex=6,sortDirection=-1,currentRows=[];
  const surveyHeaders=page.querySelectorAll(".surveyGrid th");
  const nameOrder=new Intl.Collator("ar",{numeric:true});
  function sortRows(rows){
    const i=sortIndex;
    return rows.sort((a,b)=>{
-     const delta=i===0?nameOrder.compare(a[0],b[0]):i===4?a[2]*b[1]-b[2]*a[1]:a[i]-b[i];
+     const delta=i===0?nameOrder.compare(a[0],b[0]):i===6?a[2]*b[1]-b[2]*a[1]:a[i]-b[i];
      return sortDirection*delta||b[1]-a[1]||nameOrder.compare(a[0],b[0]);
    });
  }
@@ -3446,7 +3463,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(i===sortIndex)th.setAttribute("aria-sort",sortDirection===1?"ascending":"descending");
      else th.removeAttribute("aria-sort");
    });
-   $("surveySupervisors").innerHTML=currentRows.map(row=>"<tr>"+row.map((v,i)=>"<td>"+(i===0?esc(v):i===4?"<bdi dir='ltr'>"+v+"</bdi>":n(v))+"</td>").join("")+"</tr>").join("")||'<tr><td colspan="5">لا توجد بيانات مطابقة للفلاتر المحددة</td></tr>';
+   $("surveySupervisors").innerHTML=currentRows.map(row=>"<tr>"+row.map((v,i)=>"<td>"+(i===0?esc(v):i===6?"<bdi dir='ltr'>"+v+"</bdi>":n(v))+"</td>").join("")+"</tr>").join("")||'<tr><td colspan="7">لا توجد بيانات مطابقة للفلاتر المحددة</td></tr>';
  }
  surveyHeaders.forEach((th,i)=>{
    const button=document.createElement("button");
@@ -3467,13 +3484,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(!survey.eligible(r))continue;
      const name=r.supervisor||"غير مرتبط",score=survey.score(r);
      let g=groups.get(name);
-     if(!g){g={name,sent:0,done:0};groups.set(name,g)}
+     if(!g){g={name,sent:0,done:0,happy:0};groups.set(name,g)}
      sent++;g.sent++;
-     if(score){counts[score]++;sum+=score;done++;g.done++}
+     if(score){counts[score]++;sum+=score;done++;g.done++;if(score>=4)g.happy++}
    }
    const stats=[percent(counts[4]+counts[5],done),(done?sum/done:0).toFixed(2),sent,done,sent-done];
    const supervisors=sortRows([...groups.values()]
-    .map(g=>[g.name,g.sent,g.done,g.sent-g.done,percent(g.done,g.sent)]));
+    .map(g=>[g.name,g.sent,g.done,g.sent-g.done,g.happy,g.done-g.happy,percent(g.done,g.sent)]));
    return {stats,supervisors,counts,done};
  }
  function draw(){
@@ -3484,6 +3501,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      const active=survey.mode===el.dataset.mode;
      el.classList.toggle("active",active);el.setAttribute("aria-pressed",active);
    });
+   const happy=counts[4]+counts[5],unhappy=done-happy;
+   $("happyCount").textContent=n(happy);
+   $("unhappyCount").textContent=n(unhappy);
+   $("happyPercent").textContent=percent(happy,done);
+   $("unhappyPercent").textContent=percent(unhappy,done);
    let offset=0;
    const stops=scores.map(i=>{
      const start=offset;offset+=counts[i];
@@ -3637,41 +3659,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    finally{fileInput.value="";importBtn.disabled=false}
  };
 
- async function makeWorkbook(records){
-   const {stats,supervisors,counts,done}=summarize(records);
-   const sheets=[
-     ["المؤشرات",[cards,stats]],
-     ["تقييم المسح العام",[["التقييم","عدد التقييمات","النسبة"],...scores.map(i=>[i,counts[i],percent(counts[i],done)])]],
-     ["تقييمات المشرفين",[headings,...supervisors]],
-     ["البلاغات",[["رقم البلاغ","ServiceRequestId","اسم المشرف","Rating"],...records.filter(r=>survey.eligible(r)).map(r=>[r.caseId,String(r.requestId??""),r.supervisor||"غير مرتبط",survey.score(r)||"غير مقيم"])]]
-   ];
-   const zip=new JSZip(),ns="http://schemas.openxmlformats.org/",rel=ns+"officeDocument/2006/relationships",main=ns+"spreadsheetml/2006/main";
-   const xml=v=>String(v??"").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-   const list=fn=>sheets.map(([name],i)=>fn(name,i+1)).join("");
-   const relationships=body=>`<Relationships xmlns="${ns}package/2006/relationships">${body}</Relationships>`;
-   zip.file("[Content_Types].xml",`<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${list((_,i)=>`<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)}</Types>`);
-   zip.file("_rels/.rels",relationships(`<Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/>`));
-   zip.file("xl/workbook.xml",`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${list((name,i)=>`<sheet name="${name}" sheetId="${i}" r:id="rId${i}"/>`)}</sheets></workbook>`);
-   zip.file("xl/_rels/workbook.xml.rels",relationships(list((_,i)=>`<Relationship Id="rId${i}" Type="${rel}/worksheet" Target="worksheets/sheet${i}.xml"/>`)));
-   sheets.forEach(([,rows],i)=>{
-     const data=rows.map((row,j)=>`<row r="${j+1}">${row.map((v,k)=>{
-       const addr=String.fromCharCode(65+k)+(j+1);
-       return typeof v==="number"?`<c r="${addr}"><v>${v}</v></c>`:`<c r="${addr}" t="inlineStr"><is><t>${xml(v)}</t></is></c>`;
-     }).join("")}</row>`).join("");
-     zip.file("xl/worksheets/sheet"+(i+1)+".xml",`<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><cols><col min="1" max="${rows[0].length}" width="30" customWidth="1"/></cols><sheetData>${data}</sheetData></worksheet>`);
-   });
-   return zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
- }
- $("surveyExport").onclick=async e=>{
-   const button=e.currentTarget;button.disabled=true;
-   try{
-     const link=document.createElement("a");
-     link.href=URL.createObjectURL(await makeWorkbook(F));
-     link.download="تقييم_رضا_المستفيد.xlsx";link.click();
-     setTimeout(()=>URL.revokeObjectURL(link.href),5000);
-   }catch(err){notice.textContent="تعذّر التصدير — "+err.message}
-   finally{button.disabled=false}
- };
 })();
 </script>
 </body></html>
