@@ -2520,7 +2520,27 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     }));
   }
 
-  window.BMCAttachmentAPI={extensionStatus,getAttachments,getAttachmentData,normalizeAttachmentData};
+  // Keep duplicate detection local to one ticket and compare before image conversion.
+  async function getReportAttachments(recordId){
+    const {items,warning}=await getAttachments(recordId,true);
+    if(warning)console.warn(warning);
+    const solutions=new Set();
+    for(const a of items){
+      if(a.attachmentMode==="tbc-resolution"||String(a.dataSource||a.source||"").trim().toLowerCase()==="social")a.dataSource="Social";
+    }
+    async function read(a){
+      const raw=await getAttachmentData(a,true);
+      if(!raw)throw Error("EMPTY_ATTACHMENT");
+      if(a.dataSource==="Social"){
+        const bytes=raw.slice(raw.indexOf(",")+1);
+        if(solutions.has(bytes))return null;
+        solutions.add(bytes);
+      }
+      return raw;
+    }
+    return {items,read};
+  }
+  window.BMCAttachmentAPI={extensionStatus,getAttachments,getAttachmentData,normalizeAttachmentData,getReportAttachments};
 
   document.addEventListener("click",async e=>{
     const btn=e.target?.closest?.(".attachmentViewBtn");
@@ -2749,13 +2769,13 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     return api;
   };
 
-  const fetchTicket=async(api,r)=>{
+  const fetchTicket=async(api,r,combined=false)=>{
     if(!r?.recordId)return {r,attachments:[]};
-    const items=await api.getAttachments(r.recordId);
+    const {items,read}=combined?await api.getReportAttachments(r.recordId):{items:await api.getAttachments(r.recordId),read:api.getAttachmentData};
     const groups=await Promise.all((items||[]).map(async a=>{
       const name=a?.name||"مرفق";
       try{
-        const raw=await api.getAttachmentData(a);
+        const raw=await read(a);if(combined&&raw===null)return [];
         const normalized=typeof api.normalizeAttachmentData==="function"
           ?await api.normalizeAttachmentData(a,raw)
           :[{name,dataUrl:raw}];
@@ -2807,7 +2827,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
         while(cursor<records.length){
           const i=cursor++;
           try{
-            results[i]=await fetchTicket(api,records[i]);
+            results[i]=await fetchTicket(api,records[i],true);
           }catch(err){
             results[i]={r:records[i],attachments:[{name:"",error:String(err?.message||err)}]};
           }
@@ -3337,7 +3357,7 @@ const updateSlide3=(xml,r,index)=>{
  return serialize(d)
 };
 const classify=a=>{const s=String(a.dataSource||a.source||'').toLowerCase();if(s==='question')return 'original';if(s==='social')return 'resolution';const f=String(a.sourceFieldName||a.fieldName||a.attachmentField||'');return /TBC\s*Resolution/i.test(f)?'resolution':/^Attachment$/i.test(f)?'original':'unknown'};
-const imgList=async(api,a)=>{const raw=await api.getAttachmentData(a);if(!raw)return [];const items=typeof api.normalizeAttachmentData==='function'?await api.normalizeAttachmentData(a,raw):[{dataUrl:raw}];return items.filter(x=>!x.nonImage&&/^data:image\/(png|jpeg|jpg);base64,/i.test(x.dataUrl||'')).map(x=>x.dataUrl)};
+const imgList=async(api,a,read)=>{const raw=await read(a);if(!raw)return [];const items=typeof api.normalizeAttachmentData==='function'?await api.normalizeAttachmentData(a,raw):[{dataUrl:raw}];return items.filter(x=>!x.nonImage&&/^data:image\/(png|jpeg|jpg);base64,/i.test(x.dataUrl||'')).map(x=>x.dataUrl)};
 // Convert all browser-retrieved image formats into real JPEG bytes before packaging.
 // This avoids invalid MIME/extension combinations and malformed image payloads in Office.
 const officeJpeg=async(src)=>{
@@ -3465,7 +3485,7 @@ async function exportFromOriginalTemplate(){
   if(sldIds[6])sldList.removeChild(sldIds[6]);
   for(let i=0;i<rows.length;i++){
    b.textContent=`تجهيز البلاغ ${i+1} من ${rows.length}`;let orig=[],sol=[];
-   try{const aa=await api.getAttachments(rows[i].recordId);for(const a of aa){try{const imgs=await imgList(api,a);if(classify(a)==='original')orig.push(...imgs);else if(classify(a)==='resolution')sol.push(...imgs)}catch(e){console.warn('تعذر تحميل مرفق',e)}}}catch(e){console.warn('تعذر استرجاع مرفقات البلاغ',rows[i].caseId,e)}
+   try{const {items,read}=await api.getReportAttachments(rows[i].recordId);for(const a of items){try{const imgs=await imgList(api,a,read);if(classify(a)==='original')orig.push(...imgs);else if(classify(a)==='resolution')sol.push(...imgs)}catch(e){console.warn('تعذر تحميل مرفق',e)}}}catch(e){console.warn('تعذر استرجاع مرفقات البلاغ',rows[i].caseId,e)}
    const no=6+i;
    if(i>0){
     zip.file(`ppt/slides/slide${no}.xml`,base);
