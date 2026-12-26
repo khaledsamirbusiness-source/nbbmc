@@ -2266,11 +2266,13 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     }
   }
 
-  async function getAttachments(recordId){
-    if(attachmentCache.has(recordId))return attachmentCache.get(recordId);
-    const data=await extRequest("getAttachments",{recordId},25000);
-    // BMC case attachments API returns results[] with dataSource=Question/Social.
-    // Retain the original metadata so the extension can request the binary by attachment id.
+  async function getAttachments(recordId,viewer=false){
+    if(!viewer&&attachmentCache.has(recordId))return attachmentCache.get(recordId);
+    const data=await extRequest("getAttachments",{recordId,includeResolution:viewer},25000);
+
+
+
+
     const raw=Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:Array.isArray(data)?data:[];
     const items=raw.map(a=>({
       ...a,
@@ -2282,15 +2284,30 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
       relatedRI:a.relatedRI||recordId,
       dataSource:a.dataSource||a.source||""
     }));
+    if(viewer){
+      const info=data?.diagnostics;
+      const warnings=[];
+      if(!info?.combined)warnings.push("حدّث إضافة المرفقات إلى الإصدار 1.8 لعرض صور الحل من المصدرين.");
+      else{
+        if(info.caseUnavailable)warnings.push("تعذّر تحميل قائمة المرفقات.");
+        if(info.resolutionUnavailable)warnings.push("تعذّر تحميل حقول TBC Resolution.");
+        else if(info.missingFields)warnings.push("لم تُرجع المنصة حقول TBC Resolution لهذا البلاغ.");
+      }
+      return {items,warning:warnings.join(" ")};
+    }
     attachmentCache.set(recordId,items);
     return items;
   }
 
-  async function getAttachmentData(a){
-    const id=String(a.id||a.instanceId||"");
-    if(fileCache.has(id))return fileCache.get(id);
+  async function getAttachmentData(a,fresh=false){
+    const id=JSON.stringify([a.relatedRD,a.relatedRI,a.id||a.instanceId]);
+    if(!fresh&&fileCache.has(id))return fileCache.get(id);
     const data=await extRequest("getAttachmentData",{attachment:a},60000);
-    if(data?.dataUrl)fileCache.set(id,data.dataUrl);
+    if(!fresh&&data?.dataUrl)fileCache.set(id,data.dataUrl);
+
+
+
+
     return data?.dataUrl||"";
   }
 
@@ -2443,10 +2460,17 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     ov.addEventListener("click",e=>{if(e.target===ov)close()});
 
     const grids={question:ov.querySelector('[data-source="question"]'),social:ov.querySelector('[data-source="social"]'),other:ov.querySelector('[data-source="other"]')};
-    const grid=grids.question;
+    if(details.warning){
+      const warning=document.createElement("div");
+      warning.setAttribute("role","status");
+      warning.style.cssText="color:#8b5700;background:#fff6de;border-radius:8px;padding:9px 12px;margin-bottom:10px";
+      warning.textContent=details.warning;
+      ov.querySelector(".ticketAttachmentSections").before(warning);
+    }
+    const solutionFiles=new Set();
 
     if(!items.length){
-      ov.querySelector(".ticketAttachmentSections").innerHTML='<div class="ticketAttachmentEmpty">لا توجد مرفقات على هذا البلاغ.</div>';
+      ov.querySelector(".ticketAttachmentSections").innerHTML=`<div class="ticketAttachmentEmpty">${details.warning?"لا توجد مرفقات في البيانات المتاحة.":"لا توجد مرفقات على هذا البلاغ."}</div>`;
       return;
     }
 
@@ -2455,7 +2479,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
       const card=document.createElement("div");
       card.className="ticketAttachmentCard";
       const name=escHtml(a.name||"مرفق");
-      const source=String(a.dataSource||a.source||"").toLowerCase();
+      const source=a.attachmentMode==="tbc-resolution"?"social":String(a.dataSource||a.source||"").trim().toLowerCase();
       const label=source==="social"?"صور الحل":source==="question"?"صور البلاغ":"مرفق غير مصنف";
       card.classList.add(source==="social"?"bmcSolutionCard":source==="question"?"bmcComplaintCard":"bmcOtherCard");
       card.innerHTML=`<div class="bmcSourceLabel">${label}</div>`+`<div style="height:410px;display:grid;place-items:center;background:#eef3f5;color:#74868e">جاري تجهيز المرفق…</div><div class="ticketAttachmentName">${name}</div>`;
@@ -2467,8 +2491,15 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
     for(const k of ["question","social"]){if(!grids[k].children.length)grids[k].innerHTML='<div class="bmcNoPhotos">لا توجد صور متاحة</div>'}
     await Promise.all(cards.map(async x=>{
       try{
-        const dataUrl=await getAttachmentData(x.a);
+        const dataUrl=await getAttachmentData(x.a,true);
         if(!dataUrl)throw Error("EMPTY_ATTACHMENT");
+        if(!ov.isConnected)return;
+        if(x.card.classList.contains("bmcSolutionCard")){
+          // FileReader emits base64. Ignore MIME header differences, never compare filenames.
+          const bytes=dataUrl.slice(dataUrl.indexOf(",")+1);
+          if(solutionFiles.has(bytes)){x.card.remove();return}
+          solutionFiles.add(bytes);
+        }
         const normalized=await normalizeAttachmentData(x.a,dataUrl);
 
         if(normalized.length===1 && normalized[0].nonImage){
@@ -2500,7 +2531,7 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
 
     const recordId=btn.dataset.recordId||"";
     const caseId=btn.dataset.caseId||"";
-    if(!recordId)return;
+    if(!recordId||btn.classList.contains("loading"))return;
 
     const old=btn.textContent;
     btn.classList.add("loading");
@@ -2524,8 +2555,8 @@ body.admin-mode #ticketImport[data-admin-only="true"]{display:inline-flex!import
         return;
       }
 
-      const items=await getAttachments(recordId);
-      await show(caseId,items,{
+      const {items,warning}=await getAttachments(recordId,true);
+      await show(caseId,items,{warning,
         building:btn.dataset.building||"",
         ministry:btn.dataset.ministry||"",
         createdDate:btn.dataset.createdDate||"",
